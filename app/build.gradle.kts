@@ -11,8 +11,8 @@ android {
         applicationId = "com.subaruflugle.mdown"
         minSdk = 24
         targetSdk = 34
-        versionCode = 21
-        versionName = "1.6.1"
+        versionCode = 22
+        versionName = "1.7.0"
         resourceConfigurations += listOf("ar", "en")
     }
 
@@ -57,6 +57,9 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+        // NewPipe Extractor uses java.time, which only exists from Android 8; the desugared
+        // copies keep it working on the older phones this app still installs on.
+        isCoreLibraryDesugaringEnabled = true
     }
 
     kotlinOptions {
@@ -71,7 +74,11 @@ dependencies {
     implementation("com.google.android.material:material:1.12.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
     implementation("io.github.junkfood02.youtubedl-android:library:0.18.1")
-    implementation("io.github.junkfood02.youtubedl-android:ffmpeg:0.18.1")
+    // Reads YouTube links in-process, so the sheet no longer waits for the Python engine.
+    implementation("com.github.TeamNewPipe:NewPipeExtractor:v0.27.1")
+    // ffmpeg and ffprobe are built by .github/workflows/build.yml and dropped into jniLibs as
+    // libffmpeg.so and libffprobe.so; the old FFmpeg package was 30 MB on its own.
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.13")

@@ -6,7 +6,6 @@ import android.app.NotificationManager
 import android.content.Context
 import android.os.Build
 import android.util.Log
-import com.yausername.ffmpeg.FFmpeg
 import com.yausername.youtubedl_android.YoutubeDL
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -63,6 +62,10 @@ class App : Application() {
         super.onCreate()
         DownloadStore.initialize(this)
         YtDlp.cacheDir = File(cacheDir, "yt-dlp").also { it.mkdirs() }
+        // ffmpeg and ffprobe ship as native libraries, which is the one place Android lets an app
+        // run its own executable from. yt-dlp is pointed at them instead of the old FFmpeg package.
+        YtDlp.ffmpegLocation = File(applicationInfo.nativeLibraryDir, "libffmpeg.so")
+            .takeIf { it.isFile }?.absolutePath
         createChannel()
         resetEngineIfUpgraded()
     }
@@ -74,7 +77,6 @@ class App : Application() {
         }
         scope.launch {
             try {
-                FFmpeg.getInstance().init(this@App)
                 YoutubeDL.getInstance().init(this@App)
                 updateEngineIfDue()
                 ready = true

@@ -44,6 +44,9 @@ object YtDlp {
     /** yt-dlp keeps its player and extractor cache here, which makes a second read much faster. */
     var cacheDir: java.io.File? = null
 
+    /** The ffmpeg shipped with the app, so yt-dlp can merge a picture and its sound. */
+    var ffmpegLocation: String? = null
+
     /** The last few link readings, so the same link is not extracted twice in a row. */
     private val recent = object : LinkedHashMap<String, Pair<Long, MediaInfo>>(16, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Pair<Long, MediaInfo>>) =
@@ -204,6 +207,7 @@ object YtDlp {
         request.addOption("--progress")
         request.addOption("--newline")
         cacheDir?.let { request.addOption("--cache-dir", it.absolutePath) }
+        ffmpegLocation?.let { request.addOption("--ffmpeg-location", it) }
         request.addOption("-o", java.io.File(outputDir, "%(title).90s.%(ext)s").absolutePath)
         request.addOption("-f", pick.formatSelector)
 

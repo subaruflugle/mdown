@@ -10,6 +10,8 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        // NewPipe Extractor is published on JitPack only.
+        maven("https://jitpack.io")
     }
 }
 

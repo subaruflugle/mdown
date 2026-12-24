@@ -247,6 +247,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     private suspend fun waitAndAnalyze(url: String): MediaInfo {
+        // A YouTube link is read here, in the app's own process, so the sheet does not wait for
+        // the Python engine to start. The engine is only started when a download needs it.
+        YouTubeFast.analyze(url)?.let { return it }
         App.ensureEngineInitialized(this@MainActivity)
         var waited = 0
         while (!App.ready && App.initError == null && waited < 60_000) {
