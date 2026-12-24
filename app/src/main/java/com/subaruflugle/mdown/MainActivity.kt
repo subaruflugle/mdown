@@ -13,9 +13,11 @@ import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.documentfile.provider.DocumentFile
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
 import com.google.android.material.textfield.TextInputEditText
@@ -30,6 +32,10 @@ import java.net.URL
 import java.util.UUID
 
 class MainActivity : AppCompatActivity() {
+
+    private val selectWhatsappStatuses = registerForActivityResult(
+        ActivityResultContracts.OpenDocumentTree()
+    ) { uri -> uri?.let(::copyWhatsappStatuses) }
 
     private lateinit var urlInput: TextInputEditText
     private lateinit var downloadButton: MaterialButton
@@ -99,6 +105,9 @@ class MainActivity : AppCompatActivity() {
             }
             analyze(url)
         }
+        findViewById<MaterialButton>(R.id.whatsappStatusButton).setOnClickListener {
+            selectWhatsappStatuses.launch(null)
+        }
         optionVideo.setOnClickListener {
             current?.let { info -> choose(info.videoOptions, getString(R.string.choose_quality), info) }
         }
@@ -165,6 +174,49 @@ class MainActivity : AppCompatActivity() {
             downloadButton.isEnabled = true
             outcome.onSuccess { showOptions(it) }
             outcome.onFailure { showError(it) }
+        }
+    }
+
+    private fun copyWhatsappStatuses(treeUri: android.net.Uri) {
+        statusText.text = getString(R.string.whatsapp_status_copying)
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val selected = DocumentFile.fromTreeUri(this@MainActivity, treeUri)
+                        ?: throw IllegalArgumentException("Invalid folder")
+                    val statusFolder = if (selected.name.equals(".Statuses", ignoreCase = true)) {
+                        selected
+                    } else {
+                        selected.findFile(".Statuses")
+                            ?: throw IllegalArgumentException("Select .Statuses or WhatsApp Media")
+                    }
+                    val mediaFiles = statusFolder.listFiles().filter { file ->
+                        file.isFile && (file.type?.startsWith("image/") == true ||
+                            file.type?.startsWith("video/") == true)
+                    }
+                    var copied = 0
+                    mediaFiles.forEach { file ->
+                        val name = file.name ?: "whatsapp-status-${copied + 1}"
+                        Storage.saveUriToDownloads(this@MainActivity, file.uri, name)
+                        copied++
+                    }
+                    copied
+                }
+            }
+            result.onSuccess { count ->
+                val message = if (count == 0) getString(R.string.whatsapp_status_none)
+                    else getString(R.string.whatsapp_status_saved, count)
+                statusText.text = message
+                Toast.makeText(this@MainActivity, message, Toast.LENGTH_LONG).show()
+            }.onFailure { error ->
+                val message = if (error is IllegalArgumentException) {
+                    getString(R.string.whatsapp_status_wrong_folder)
+                } else {
+                    getString(R.string.whatsapp_status_error)
+                }
+                statusText.text = message
+                Toast.makeText(this@MainActivity, message, Toast.LENGTH_LONG).show()
+            }
         }
     }
 

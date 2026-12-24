@@ -15,7 +15,31 @@ object SupportedPlatforms {
         "facebook.com",
         "fb.watch",
         "fb.me",
-        "fb.com"
+        "fb.com",
+        "pinterest.com",
+        "pinterest.co.uk",
+        "pinterest.de",
+        "pinterest.fr",
+        "pinterest.ca",
+        "pinterest.com.au",
+        "pinterest.jp",
+        "pinterest.es",
+        "x.com",
+        "twitter.com",
+        "kwai.com",
+        "kw.ai",
+        "threads.com",
+        "threads.net",
+        "snapchat.com",
+        "dailymotion.com",
+        "dai.ly",
+        "soundcloud.com",
+        "snd.sc",
+        "bsky.app",
+        "bsky.social",
+        "spotify.com",
+        "spotify.link",
+        "spoti.fi"
     )
 
     fun accepts(url: String): Boolean {

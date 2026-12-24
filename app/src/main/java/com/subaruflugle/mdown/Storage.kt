@@ -52,6 +52,55 @@ object Storage {
         return SavedFile(target.name, Uri.fromFile(target))
     }
 
+    /** Copies a user-selected local document into the app's Downloads folder. */
+    fun saveUriToDownloads(context: Context, source: Uri, displayName: String): SavedFile {
+        val cleanName = sanitize(displayName)
+        val dot = cleanName.lastIndexOf('.')
+        val uniqueName = if (dot > 0) {
+            cleanName.substring(0, dot) + "-" + System.currentTimeMillis() + cleanName.substring(dot)
+        } else {
+            cleanName + "-" + System.currentTimeMillis()
+        }
+        val mime = mimeFor(uniqueName)
+        val resolver = context.contentResolver
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val values = ContentValues().apply {
+                put(MediaStore.MediaColumns.DISPLAY_NAME, uniqueName)
+                put(MediaStore.MediaColumns.MIME_TYPE, mime)
+                put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/MDOWN")
+                put(MediaStore.MediaColumns.IS_PENDING, 1)
+            }
+            val target = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                ?: throw IllegalStateException("Could not create the file in Downloads")
+            try {
+                resolver.openInputStream(source)?.use { input ->
+                    resolver.openOutputStream(target)?.use { output -> input.copyTo(output) }
+                        ?: throw IllegalStateException("Could not write to Downloads")
+                } ?: throw IllegalStateException("Could not read the selected file")
+                values.clear()
+                values.put(MediaStore.MediaColumns.IS_PENDING, 0)
+                resolver.update(target, values, null, null)
+            } catch (t: Throwable) {
+                resolver.delete(target, null, null)
+                throw t
+            }
+            return SavedFile(uniqueName, target)
+        }
+
+        val dir = File(
+            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
+            "MDOWN"
+        )
+        if (!dir.exists()) dir.mkdirs()
+        val target = File(dir, uniqueName)
+        resolver.openInputStream(source)?.use { input ->
+            target.outputStream().use { output -> input.copyTo(output) }
+        }
+            ?: throw IllegalStateException("Could not read the selected file")
+        MediaScannerConnection.scanFile(context, arrayOf(target.absolutePath), arrayOf(mime), null)
+        return SavedFile(target.name, Uri.fromFile(target))
+    }
+
     /** Already inside Download/MDOWN: just make it visible to the gallery and the files app. */
     fun registerExisting(context: Context, file: File): SavedFile {
         MediaScannerConnection.scanFile(

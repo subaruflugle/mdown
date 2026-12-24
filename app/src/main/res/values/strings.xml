@@ -1,10 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">MDOWN</string>
-    <string name="tagline">يوتيوب وتيك توك وإنستجرام وفيسبوك</string>
+    <string name="tagline">YouTube وTikTok وInstagram ومنصات أخرى — التنزيل يعتمد على إتاحة المحتوى</string>
     <string name="hint_url">الصق لينك الفيديو هنا</string>
     <string name="btn_download">تنزيل</string>
-    <string name="err_unsupported_platform">الروابط المدعومة: YouTube وTikTok وInstagram وFacebook.</string>
+    <string name="btn_whatsapp_status">حفظ حالات واتساب</string>
+    <string name="whatsapp_status_help">اختار مجلد .Statuses أو مجلد Media الذي يحتويه. الحالات التي شاهدتها فقط قد تكون متاحة حسب الجهاز وإصدار أندرويد.</string>
+    <string name="whatsapp_status_copying">بنسخ حالات واتساب…</string>
+    <string name="whatsapp_status_saved">تم حفظ %1$d ملف في Download/MDOWN</string>
+    <string name="whatsapp_status_none">ملقيناش صور أو فيديوهات في المجلد المختار</string>
+    <string name="whatsapp_status_wrong_folder">اختار مجلد .Statuses أو مجلد Media الخاص بواتساب</string>
+    <string name="whatsapp_status_error">ماقدرتش أقرأ مجلد الحالات. اتأكد إنك سمحت بالوصول للمجلد.</string>
+    <string name="err_unsupported_platform">الرابط مش من منصة مدعومة أو المحتوى مش متاح للتنزيل.</string>
     <string name="state_preparing">بجهّز التطبيق…</string>
     <string name="state_analyzing">بجيب بيانات الفيديو…</string>
     <string name="state_ready">اختار الصيغة</string>
