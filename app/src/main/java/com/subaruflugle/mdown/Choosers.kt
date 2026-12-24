@@ -1,7 +1,7 @@
 package com.subaruflugle.mdown
 
 import android.content.Context
-import androidx.appcompat.app.AlertDialog
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 
 /** A small list dialog for picking a video quality or an audio bitrate. */
 object Choosers {
@@ -21,7 +21,7 @@ object Choosers {
             val size = if (option.sizeBytes > 0) MainActivity.formatBytes(option.sizeBytes) else ""
             if (size.isEmpty()) option.label else option.label + " · " + size
         }.toTypedArray()
-        AlertDialog.Builder(context)
+        MaterialAlertDialogBuilder(context)
             .setTitle(title)
             .setItems(labels) { _, which -> onPick(options[which]) }
             .setNegativeButton(R.string.btn_cancel, null)

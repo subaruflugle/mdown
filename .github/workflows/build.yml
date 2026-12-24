@@ -32,14 +32,6 @@ jobs:
       - name: Build release APKs
         run: gradle :app:assembleRelease --no-daemon --stacktrace
 
-      - name: Set up Android SDK for release signing
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: android-actions/setup-android@v3
-
-      - name: Install Android Build Tools
-        if: startsWith(github.ref, 'refs/tags/v')
-        run: sdkmanager "build-tools;35.0.1"
-
       - name: Sign APKs with rotated release key
         if: startsWith(github.ref, 'refs/tags/v')
         env:
@@ -59,7 +51,10 @@ jobs:
           : "${SIGNING_KEY_PASSWORD:?Missing SIGNING_KEY_PASSWORD secret}"
 
           sdk_dir="${ANDROID_HOME:-${ANDROID_SDK_ROOT:?Android SDK path not found}}"
-          apksigner="$sdk_dir/build-tools/35.0.1/apksigner"
+          build_tools_version="$(find "$sdk_dir/build-tools" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort -V | tail -n 1)"
+          [[ -n "$build_tools_version" ]] || { echo "No Android Build Tools found in $sdk_dir/build-tools" >&2; exit 1; }
+          apksigner="$sdk_dir/build-tools/$build_tools_version/apksigner"
+          [[ -x "$apksigner" ]] || { echo "apksigner not found: $apksigner" >&2; exit 1; }
           old_keystore="$RUNNER_TEMP/mdown-old-release.p12"
           new_keystore="$RUNNER_TEMP/mdown-new-release.p12"
           printf '%s' "$OLD_SIGNING_KEYSTORE_B64" | base64 --decode > "$old_keystore"

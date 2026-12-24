@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.view.View
@@ -20,6 +21,7 @@ import androidx.core.content.ContextCompat
 import androidx.documentfile.provider.DocumentFile
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.textfield.TextInputEditText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -29,6 +31,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.UUID
@@ -58,6 +61,8 @@ class MainActivity : AppCompatActivity() {
     private var lastError: String? = null
     private var analysisToken = 0L
     private var analysisJob: Job? = null
+    private var requiredUpdateVersion: String? = null
+    private var updateDialog: AlertDialog? = null
     private val storeListener: () -> Unit = { runOnUiThread { renderDownloads() } }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -66,6 +71,7 @@ class MainActivity : AppCompatActivity() {
         bindViews()
         askForNotifications()
         renderDownloads()
+        checkForUpdate()
         handleIntent(intent)
     }
 
@@ -79,6 +85,11 @@ class MainActivity : AppCompatActivity() {
         DownloadStore.listen(storeListener)
         renderDownloads()
         DownloadService.resumePending(this)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        requiredUpdateVersion?.let(::showRequiredUpdate)
     }
 
     override fun onStop() {
@@ -305,11 +316,73 @@ class MainActivity : AppCompatActivity() {
 
     private fun showLastError() {
         val text = lastError ?: return
-        AlertDialog.Builder(this)
+        MaterialAlertDialogBuilder(this)
             .setTitle(R.string.err_generic)
             .setMessage(text)
             .setPositiveButton(android.R.string.ok, null)
             .show()
+    }
+
+    private fun checkForUpdate() {
+        scope.launch {
+            val latest = withContext(Dispatchers.IO) {
+                runCatching {
+                    val connection = URL("https://api.github.com/repos/subaruflugle/mdown/releases/latest")
+                        .openConnection() as HttpURLConnection
+                    try {
+                        connection.connectTimeout = 5_000
+                        connection.readTimeout = 5_000
+                        connection.setRequestProperty("Accept", "application/vnd.github+json")
+                        val body = connection.inputStream.bufferedReader().use { it.readText() }
+                        JSONObject(body).optString("tag_name").removePrefix("v").trim()
+                    } finally {
+                        connection.disconnect()
+                    }
+                }.getOrNull()
+            }
+            if (isFinishing || isDestroyed || latest.isNullOrBlank()) return@launch
+            if (isNewerVersion(latest, BuildConfig.VERSION_NAME)) {
+                requiredUpdateVersion = latest
+                showRequiredUpdate(latest)
+            }
+        }
+    }
+
+    private fun isNewerVersion(latest: String, installed: String): Boolean {
+        fun parts(value: String): List<Int> {
+            val clean = value.removePrefix("v").substringBefore('-').substringBefore('+')
+            return clean.split('.').map { it.toIntOrNull() ?: 0 }
+        }
+        val remote = parts(latest)
+        val local = parts(installed)
+        for (index in 0 until maxOf(remote.size, local.size)) {
+            val a = remote.getOrElse(index) { 0 }
+            val b = local.getOrElse(index) { 0 }
+            if (a != b) return a > b
+        }
+        return false
+    }
+
+    private fun showRequiredUpdate(version: String) {
+        if (isFinishing || isDestroyed || updateDialog?.isShowing == true) return
+        updateDialog = MaterialAlertDialogBuilder(this)
+            .setIcon(R.mipmap.ic_launcher)
+            .setTitle(R.string.update_required_title)
+            .setMessage(getString(R.string.update_required_message) + "\n\n" + version)
+            .setCancelable(false)
+            .setPositiveButton(R.string.update_now) { _, _ ->
+                startActivity(
+                    Intent(
+                        Intent.ACTION_VIEW,
+                        Uri.parse("https://github.com/subaruflugle/mdown/releases/latest")
+                    )
+                )
+            }
+            .create()
+            .also { dialog ->
+                dialog.setCanceledOnTouchOutside(false)
+                dialog.show()
+            }
     }
 
     private fun choose(options: List<Pick>, title: String, info: MediaInfo) {

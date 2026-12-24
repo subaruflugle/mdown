@@ -3,8 +3,8 @@
 
     <style name="Theme.Mdown" parent="Theme.Material3.Dark.NoActionBar">
         <item name="colorPrimary">@color/accent</item>
-        <item name="colorOnPrimary">#FF06212B</item>
-        <item name="colorSecondary">@color/accent</item>
+        <item name="colorOnPrimary">#FFFFFFFF</item>
+        <item name="colorSecondary">@color/accent_bright</item>
         <item name="colorSurface">@color/surface</item>
         <item name="colorOnSurface">@color/text_primary</item>
         <item name="colorOnSurfaceVariant">@color/text_secondary</item>
@@ -21,10 +21,10 @@
 
     <style name="Theme.Mdown.Dialog" parent="Theme.Material3.Dark.Dialog">
         <item name="android:windowBackground">@android:color/transparent</item>
-        <item name="android:backgroundDimAmount">0.75</item>
+        <item name="android:backgroundDimAmount">0.78</item>
         <item name="android:windowIsFloating">true</item>
         <item name="android:windowNoTitle">true</item>
-        <item name="colorPrimary">@color/accent</item>
+        <item name="colorPrimary">@color/accent_bright</item>
         <item name="colorSurface">@color/surface</item>
         <item name="colorOnSurface">@color/text_primary</item>
         <item name="android:colorBackground">@color/bg</item>
@@ -41,14 +41,18 @@
     <style name="ThemeOverlay.Mdown.Dialog" parent="ThemeOverlay.Material3.MaterialAlertDialog">
         <item name="colorSurface">@color/surface2</item>
         <item name="colorOnSurface">@color/text_primary</item>
-        <item name="colorPrimary">@color/accent</item>
+        <item name="colorPrimary">@color/accent_bright</item>
     </style>
 
     <style name="Text.Title" parent="">
         <item name="android:textColor">@color/text_primary</item>
-        <item name="android:textSize">22sp</item>
+        <item name="android:textSize">24sp</item>
         <item name="android:textStyle">bold</item>
         <item name="android:letterSpacing">0.14</item>
+        <item name="android:shadowColor">#99FF1E42</item>
+        <item name="android:shadowDx">0</item>
+        <item name="android:shadowDy">0</item>
+        <item name="android:shadowRadius">8</item>
     </style>
 
     <style name="Text.Sub" parent="">
@@ -58,7 +62,7 @@
 
     <style name="Text.Section" parent="">
         <item name="android:textColor">@color/text_primary</item>
-        <item name="android:textSize">15sp</item>
+        <item name="android:textSize">16sp</item>
         <item name="android:textStyle">bold</item>
     </style>
 

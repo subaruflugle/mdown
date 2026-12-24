@@ -23,27 +23,68 @@
             android:orientation="horizontal">
 
             <ImageView
-                android:layout_width="44dp"
-                android:layout_height="44dp"
+                android:layout_width="52dp"
+                android:layout_height="52dp"
+                android:background="@drawable/bg_logo_frame"
                 android:contentDescription="@string/app_name"
+                android:elevation="4dp"
+                android:padding="3dp"
                 android:src="@mipmap/ic_launcher" />
 
-            <TextView
-                style="@style/Text.Title"
-                android:layout_width="wrap_content"
+            <LinearLayout
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="12dp"
-                android:text="@string/app_name" />
+                android:layout_weight="1"
+                android:orientation="vertical">
 
+                <TextView
+                    style="@style/Text.Title"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/app_name" />
 
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:text="@string/tagline_short"
+                    android:textColor="@color/accent_bright"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <TextView
+                android:background="@drawable/bg_status_badge"
+                android:drawablePadding="5dp"
+                android:gravity="center"
+                android:paddingHorizontal="10dp"
+                android:paddingVertical="6dp"
+                android:text="@string/state_ready"
+                android:textColor="@color/accent_bright"
+                android:textSize="11sp"
+                android:textStyle="bold" />
         </LinearLayout>
 
         <TextView
             style="@style/Text.Sub"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
+            android:layout_marginTop="12dp"
             android:text="@string/tagline" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:background="@drawable/bg_platforms"
+            android:gravity="center"
+            android:paddingHorizontal="10dp"
+            android:paddingVertical="9dp"
+            android:text="@string/platforms_summary"
+            android:textColor="@color/text_secondary"
+            android:textSize="11sp"
+            android:textStyle="bold" />
 
         <com.google.android.material.textfield.TextInputLayout
             style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
@@ -74,13 +115,14 @@
         <com.google.android.material.button.MaterialButton
             android:id="@+id/downloadButton"
             android:layout_width="match_parent"
-            android:layout_height="52dp"
+            android:layout_height="54dp"
             android:layout_marginTop="12dp"
             android:text="@string/btn_download"
             android:textSize="16sp"
             android:textStyle="bold"
             app:backgroundTint="@color/accent"
-            app:cornerRadius="16dp" />
+            app:cornerRadius="17dp"
+            app:elevation="3dp" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/whatsappStatusButton"
@@ -90,7 +132,8 @@
             android:layout_marginTop="8dp"
             android:text="@string/btn_whatsapp_status"
             android:textSize="15sp"
-            app:cornerRadius="16dp" />
+            app:cornerRadius="16dp"
+            app:strokeColor="@color/stroke" />
 
         <TextView
             style="@style/Text.Sub"
@@ -105,6 +148,8 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
+            android:background="@drawable/bg_status_badge"
+            android:padding="10dp"
             android:visibility="gone" />
 
         <include

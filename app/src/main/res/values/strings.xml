@@ -2,6 +2,8 @@
 <resources>
     <string name="app_name">MDOWN</string>
     <string name="tagline">YouTube وTikTok وInstagram ومنصات أخرى — التنزيل يعتمد على إتاحة المحتوى</string>
+    <string name="tagline_short">تنزيل سريع • واجهة جديدة</string>
+    <string name="platforms_summary">YouTube  ·  TikTok  ·  Instagram  ·  Facebook  ·  X  ·  والمزيد</string>
     <string name="hint_url">الصق لينك الفيديو هنا</string>
     <string name="btn_download">تنزيل</string>
     <string name="btn_whatsapp_status">حفظ حالات واتساب</string>
@@ -14,7 +16,7 @@
     <string name="err_unsupported_platform">الرابط مش من منصة مدعومة أو المحتوى مش متاح للتنزيل.</string>
     <string name="state_preparing">بجهّز التطبيق…</string>
     <string name="state_analyzing">بجيب بيانات الفيديو…</string>
-    <string name="state_ready">اختار الصيغة</string>
+    <string name="state_ready">جاهز</string>
     <string name="opt_video">فيديو</string>
     <string name="opt_audio">أغنية</string>
     <string name="opt_size_unknown">الحجم مش معروف</string>
@@ -50,4 +52,7 @@
     <string name="choose_quality">اختار الجودة</string>
     <string name="choose_format">اختار الصيغة</string>
     <string name="best_quality">أعلى جودة</string>
+    <string name="update_required_title">في تحديث جديد لـ MDOWN</string>
+    <string name="update_required_message">لازم تحدّث التطبيق عشان تكمل استخدامه. هتفتح صفحة الإصدار الأحدث في المتصفح لتنزيله.</string>
+    <string name="update_now">تنزيل التحديث</string>
 </resources>
