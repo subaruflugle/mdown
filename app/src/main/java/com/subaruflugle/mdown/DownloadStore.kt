@@ -73,6 +73,20 @@ object DownloadStore {
         items.firstOrNull { it.status == DownloadStatus.QUEUED }
     }
 
+    /**
+     * Progress arrives many times a second, so it updates memory and the screens without
+     * rewriting the stored list on every tick. Status changes still go through [update].
+     */
+    fun updateProgress(id: String, percent: Int, status: DownloadStatus) {
+        synchronized(items) {
+            items.firstOrNull { it.id == id }?.let {
+                it.progress = percent
+                it.status = status
+            }
+        }
+        notifyChanged()
+    }
+
     fun update(id: String, block: (DownloadItem) -> Unit) {
         synchronized(items) {
             items.firstOrNull { it.id == id }?.let(block)

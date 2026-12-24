@@ -73,6 +73,14 @@ class ShareActivity : AppCompatActivity() {
             }
         }
 
+        // The two choices are on screen from the first moment; their sizes fill in when the link
+        // has been read, so the sheet is never an empty bar waiting.
+        optionsGroup.visibility = View.VISIBLE
+        videoSizeView.text = "…"
+        audioSizeView.text = "…"
+        videoOption.isEnabled = false
+        audioOption.isEnabled = false
+
         dialog.show()
 
         val shared = intent?.getStringExtra(Intent.EXTRA_TEXT)?.trim().orEmpty()
@@ -111,6 +119,7 @@ class ShareActivity : AppCompatActivity() {
             outcome.onFailure {
                 statusView.text = getString(R.string.err_analyze)
                 progressView.visibility = View.GONE
+                optionsGroup.visibility = View.GONE
             }
         }
     }

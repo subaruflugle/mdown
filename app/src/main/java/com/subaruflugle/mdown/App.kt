@@ -62,6 +62,7 @@ class App : Application() {
     override fun onCreate() {
         super.onCreate()
         DownloadStore.initialize(this)
+        YtDlp.cacheDir = File(cacheDir, "yt-dlp").also { it.mkdirs() }
         createChannel()
         resetEngineIfUpgraded()
     }

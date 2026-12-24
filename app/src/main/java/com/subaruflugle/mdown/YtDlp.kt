@@ -39,13 +39,38 @@ object YtDlp {
     const val AUDIO = "audio"
     private const val MAX_VIDEO_QUALITIES = 6
     private const val MAX_AUDIO_QUALITIES = 4
+    private const val ANALYSIS_TTL_MS = 10 * 60 * 1000L
+
+    /** yt-dlp keeps its player and extractor cache here, which makes a second read much faster. */
+    var cacheDir: java.io.File? = null
+
+    /** The last few link readings, so the same link is not extracted twice in a row. */
+    private val recent = object : LinkedHashMap<String, Pair<Long, MediaInfo>>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Pair<Long, MediaInfo>>) =
+            size > 12
+    }
+
+    private val percentPattern = Regex("""\[download]\s+(\d+(?:\.\d+)?)%""")
+    private val sizePattern = Regex("""\[download]\s+(\d+(?:\.\d+)?)\s*([KMGTP]?i?B)\s+at\s""")
+    private val totalPattern = Regex("""\bof\s+~?\s*(\d+(?:\.\d+)?)\s*([KMGTP]?i?B)""")
 
     fun analyze(url: String): MediaInfo {
+        val cached = synchronized(recent) {
+            recent[url]?.takeIf { System.currentTimeMillis() - it.first < ANALYSIS_TTL_MS }?.second
+        }
+        if (cached != null) return cached
+        val info = readInfo(url)
+        synchronized(recent) { recent[url] = System.currentTimeMillis() to info }
+        return info
+    }
+
+    private fun readInfo(url: String): MediaInfo {
         val request = YoutubeDLRequest(url)
         request.addOption("--dump-single-json")
         request.addOption("--no-playlist")
         request.addOption("--playlist-items", "1")
         request.addOption("--no-warnings")
+        cacheDir?.let { request.addOption("--cache-dir", it.absolutePath) }
         val response = YoutubeDL.getInstance().execute(request, null, null)
 
         var root = JSONObject(extractJson(response.out))
@@ -165,7 +190,7 @@ object YtDlp {
         pick: Pick,
         outputDir: java.io.File,
         processId: String,
-        onProgress: (percent: Int, status: DownloadStatus) -> Unit
+        onProgress: (percent: Int, status: DownloadStatus, doneBytes: Long, totalBytes: Long) -> Unit
     ): java.io.File {
         val filesBefore = outputDir.listFiles().orEmpty().associate {
             it.absolutePath to (it.length() to it.lastModified())
@@ -178,6 +203,7 @@ object YtDlp {
         request.addOption("--concurrent-fragments", "4")
         request.addOption("--progress")
         request.addOption("--newline")
+        cacheDir?.let { request.addOption("--cache-dir", it.absolutePath) }
         request.addOption("-o", java.io.File(outputDir, "%(title).90s.%(ext)s").absolutePath)
         request.addOption("-f", pick.formatSelector)
 
@@ -191,26 +217,47 @@ object YtDlp {
         val phases = if (merging) 2 else 1
         var lastReported = -1
         var lastErrorLine: String? = null
+        var doneBytes = 0L
+        var totalBytes = 0L
+        var within = 0f
 
         try {
             // yt-dlp writes progress to stderr by default. The Android wrapper only sends stdout
             // to its progress callback unless error output is explicitly merged into stdout.
-            YoutubeDL.getInstance().execute(request, processId, true) { progress, _, line ->
+            // Its own percentage is a float that stays where it was whenever a line does not match
+            // its pattern (no ETA yet, unknown size), so the numbers are read from the line here.
+            YoutubeDL.getInstance().execute(request, processId, true) { _, _, line ->
                 if (line.contains("ERROR:")) lastErrorLine = line.trim()
                 if (line.contains("Destination:")) {
                     phase = (phase + 1).coerceAtMost(phases)
                     lastReported = -1
                 }
                 if (line.contains("[Merger]")) {
-                    onProgress(99, DownloadStatus.PROCESSING)
+                    onProgress(99, DownloadStatus.PROCESSING, doneBytes, totalBytes)
                     return@execute
                 }
-                val within = progress.coerceIn(0f, 100f)
+                percentPattern.find(line)?.groupValues?.get(1)?.toFloatOrNull()?.let {
+                    within = it.coerceIn(0f, 100f)
+                }
+                totalPattern.find(line)?.let { match ->
+                    bytes(match.groupValues[1], match.groupValues[2])?.let { totalBytes = it }
+                }
+                sizePattern.find(line)?.let { match ->
+                    bytes(match.groupValues[1], match.groupValues[2])?.let { doneBytes = it }
+                }
+                if (percentPattern.find(line) == null) {
+                    // No percentage on this line: work it out from the bytes yt-dlp printed,
+                    // against the size the link's own metadata reported.
+                    val expected = if (totalBytes > 0) totalBytes else pick.sizeBytes
+                    if (doneBytes > 0 && expected > 0) {
+                        within = (doneBytes * 100.0 / expected).toFloat().coerceIn(0f, 100f)
+                    }
+                }
                 val overall = (((phase.coerceAtLeast(1) - 1) * 100f) + within) / phases
                 val percent = overall.toInt().coerceIn(0, 99)
                 if (percent != lastReported) {
                     lastReported = percent
-                    onProgress(percent, DownloadStatus.DOWNLOADING)
+                    onProgress(percent, DownloadStatus.DOWNLOADING, doneBytes, totalBytes)
                 }
             }
         } catch (t: Throwable) {
@@ -228,6 +275,23 @@ object YtDlp {
         }
         return currentFiles.maxByOrNull { it.length() }
             ?: throw IllegalStateException("Downloaded file not found")
+    }
+
+    private fun bytes(value: String, unit: String): Long? {
+        val number = value.toDoubleOrNull() ?: return null
+        val factor = when (unit.uppercase()) {
+            "B" -> 1.0
+            "KB" -> 1e3
+            "MB" -> 1e6
+            "GB" -> 1e9
+            "TB" -> 1e12
+            "KIB" -> 1024.0
+            "MIB" -> 1024.0 * 1024
+            "GIB" -> 1024.0 * 1024 * 1024
+            "TIB" -> 1024.0 * 1024 * 1024 * 1024
+            else -> return null
+        }
+        return (number * factor).toLong()
     }
 
     fun cancel(processId: String) {

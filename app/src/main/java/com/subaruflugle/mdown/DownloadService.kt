@@ -9,6 +9,8 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.Environment
+import android.os.Handler
+import android.os.Looper
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
@@ -63,8 +65,13 @@ class DownloadService : Service() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val lock = Any()
+    private val progressLock = Any()
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val progressDetail = java.util.concurrent.ConcurrentHashMap<String, String>()
     private var running = false
-    private var foreground = false
+    private var lastNotifiedPercent = -1
+    private var lastNotifiedAt = 0L
+    @Volatile private var foreground = false
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -120,6 +127,7 @@ class DownloadService : Service() {
             it.mkdirs()
         }
 
+        progressDetail.remove(item.id)
         DownloadStore.update(item.id) {
             it.status = DownloadStatus.DOWNLOADING
             it.progress = 0
@@ -137,11 +145,9 @@ class DownloadService : Service() {
             App.initError?.let { throw IllegalStateException(it) }
             if (!App.ready) throw IllegalStateException("محرك التنزيل لم يصبح جاهزًا خلال دقيقتين")
             val file = withContext(Dispatchers.IO) {
-                YtDlp.download(item.url, item.pick, tmp, processId(item.id)) { percent, status ->
-                    DownloadStore.update(item.id) {
-                        it.progress = percent
-                        it.status = status
-                    }
+                YtDlp.download(item.url, item.pick, tmp, processId(item.id)) { percent, status, done, total ->
+                    DownloadStore.updateProgress(item.id, percent, status)
+                    if (done > 0) progressDetail[item.id] = describeBytes(done, total)
                     DownloadStore.get(item.id)?.let { showProgress(it) }
                 }
             }
@@ -210,10 +216,44 @@ class DownloadService : Service() {
         foreground = false
     }
 
+    /**
+     * The percentage is pushed to the notification as it moves: at most once a second unless the
+     * number changed. The foreground notification is refreshed through startForeground, which is
+     * the update path phones honour even when they ignore a plain notify() on an ongoing one.
+     */
     private fun showProgress(item: DownloadItem) {
         if (!foreground) return
-        val manager = getSystemService(NotificationManager::class.java)
-        manager.notify(PROGRESS_NOTIFICATION_ID, buildProgressNotification(item))
+        val now = System.currentTimeMillis()
+        synchronized(progressLock) {
+            if (item.progress == lastNotifiedPercent && now - lastNotifiedAt < 1000) return
+            lastNotifiedPercent = item.progress
+            lastNotifiedAt = now
+        }
+        val notification = buildProgressNotification(item)
+        mainHandler.post {
+            if (!foreground) return@post
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    startForeground(
+                        PROGRESS_NOTIFICATION_ID,
+                        notification,
+                        ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+                    )
+                } else {
+                    startForeground(PROGRESS_NOTIFICATION_ID, notification)
+                }
+            } catch (t: Throwable) {
+                runCatching {
+                    getSystemService(NotificationManager::class.java)
+                        .notify(PROGRESS_NOTIFICATION_ID, notification)
+                }
+            }
+        }
+    }
+
+    private fun describeBytes(done: Long, total: Long): String {
+        val doneText = MainActivity.formatBytes(done)
+        return if (total > done) "$doneText / ${MainActivity.formatBytes(total)}" else doneText
     }
 
     private fun buildProgressNotification(item: DownloadItem): Notification {
@@ -221,10 +261,12 @@ class DownloadService : Service() {
             DownloadStatus.PROCESSING -> getString(R.string.status_processing)
             else -> getString(R.string.notif_downloading)
         }
+        val detail = progressDetail[item.id]
+        val text = if (detail.isNullOrBlank()) "$label ${item.progress}%" else "$label ${item.progress}% · $detail"
         val builder = NotificationCompat.Builder(this, App.CHANNEL_DOWNLOADS)
             .setSmallIcon(R.drawable.ic_stat_download)
             .setContentTitle(item.title)
-            .setContentText("$label ${item.progress}%")
+            .setContentText(text)
             .setProgress(100, item.progress, false)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
@@ -251,6 +293,7 @@ class DownloadService : Service() {
     }
 
     private fun showDone(item: DownloadItem, saved: SavedFile) {
+        progressDetail.remove(item.id)
         val manager = getSystemService(NotificationManager::class.java)
         val builder = NotificationCompat.Builder(this, App.CHANNEL_DOWNLOADS)
             .setSmallIcon(R.drawable.ic_stat_download)
@@ -264,6 +307,7 @@ class DownloadService : Service() {
     }
 
     private fun showFailed(item: DownloadItem) {
+        progressDetail.remove(item.id)
         val manager = getSystemService(NotificationManager::class.java)
         val reason = item.message?.lineSequence()
             ?.map { it.trim() }
