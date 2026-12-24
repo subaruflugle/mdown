@@ -1,0 +1,251 @@
+package com.subaruflugle.mdown
+
+import android.app.Notification
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.os.Build
+import android.os.IBinder
+import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
+import com.yausername.youtubedl_android.YoutubeDL
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+
+/**
+ * Runs downloads one at a time in the foreground so they keep going when the app is left,
+ * with a notification that shows the percentage and a progress bar.
+ */
+class DownloadService : Service() {
+
+    companion object {
+        private const val ACTION_START = "com.subaruflugle.mdown.action.START"
+        const val ACTION_CANCEL = "com.subaruflugle.mdown.action.CANCEL"
+        const val EXTRA_ID = "id"
+        private const val PROGRESS_NOTIFICATION_ID = 4321
+        private const val DONE_NOTIFICATION_ID = 4322
+
+        fun enqueue(context: Context, item: DownloadItem) {
+            DownloadStore.add(item)
+            val intent = Intent(context, DownloadService::class.java)
+                .setAction(ACTION_START)
+                .putExtra(EXTRA_ID, item.id)
+            ContextCompat.startForegroundService(context, intent)
+        }
+    }
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val lock = Any()
+    private var running = false
+    private var foreground = false
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        when (intent?.action) {
+            ACTION_CANCEL -> {
+                val id = intent.getStringExtra(EXTRA_ID)
+                if (id != null) {
+                    YtDlp.cancel(processId(id))
+                    DownloadStore.update(id) { it.status = DownloadStatus.CANCELED }
+                }
+            }
+            else -> {
+                startInForeground(buildWaitingNotification())
+                synchronized(lock) {
+                    if (!running) {
+                        running = true
+                        scope.launch { workLoop() }
+                    }
+                }
+            }
+        }
+        return START_NOT_STICKY
+    }
+
+    private fun processId(id: String) = "mdown-$id"
+
+    private suspend fun workLoop() {
+        while (true) {
+            val item = DownloadStore.nextQueued() ?: break
+            runItem(item)
+        }
+        synchronized(lock) {
+            running = false
+            if (DownloadStore.nextQueued() != null) {
+                running = true
+                scope.launch { workLoop() }
+                return
+            }
+        }
+        stopForegroundNow()
+        stopSelf()
+    }
+
+    private suspend fun runItem(item: DownloadItem) {
+        val tmp = File(cacheDir, "dl/" + item.id)
+        tmp.deleteRecursively()
+        tmp.mkdirs()
+
+        DownloadStore.update(item.id) {
+            it.status = DownloadStatus.DOWNLOADING
+            it.progress = 0
+            it.message = null
+        }
+        showProgress(DownloadStore.get(item.id) ?: item)
+
+        try {
+            val file = withContext(Dispatchers.IO) {
+                YtDlp.download(item.url, item.kind, tmp, processId(item.id)) { percent, status ->
+                    DownloadStore.update(item.id) {
+                        it.progress = percent
+                        it.status = status
+                    }
+                    DownloadStore.get(item.id)?.let { showProgress(it) }
+                }
+            }
+
+            val displayName = Storage.sanitize(file.name)
+            val saved = withContext(Dispatchers.IO) {
+                Storage.saveToDownloads(this@DownloadService, file, displayName)
+            }
+
+            DownloadStore.update(item.id) {
+                it.status = DownloadStatus.DONE
+                it.progress = 100
+                it.fileName = saved.name
+            }
+            showDone(item, saved)
+            tmp.deleteRecursively()
+        } catch (canceled: YoutubeDL.CanceledException) {
+            DownloadStore.update(item.id) { it.status = DownloadStatus.CANCELED }
+            tmp.deleteRecursively()
+        } catch (t: Throwable) {
+            val reason = (t.message ?: t.toString()).trim()
+            DownloadStore.update(item.id) {
+                it.status = DownloadStatus.FAILED
+                it.message = reason.take(600)
+            }
+            showFailed(item)
+            tmp.deleteRecursively()
+        }
+    }
+
+    private fun startInForeground(notification: Notification) {
+        if (foreground) return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            startForeground(
+                PROGRESS_NOTIFICATION_ID,
+                notification,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+            )
+        } else {
+            startForeground(PROGRESS_NOTIFICATION_ID, notification)
+        }
+        foreground = true
+    }
+
+    private fun stopForegroundNow() {
+        if (!foreground) return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            stopForeground(STOP_FOREGROUND_REMOVE)
+        } else {
+            @Suppress("DEPRECATION")
+            stopForeground(true)
+        }
+        foreground = false
+    }
+
+    private fun showProgress(item: DownloadItem) {
+        if (!foreground) return
+        val manager = getSystemService(NotificationManager::class.java)
+        manager.notify(PROGRESS_NOTIFICATION_ID, buildProgressNotification(item))
+    }
+
+    private fun buildProgressNotification(item: DownloadItem): Notification {
+        val label = when (item.status) {
+            DownloadStatus.PROCESSING -> getString(R.string.status_processing)
+            else -> getString(R.string.notif_downloading)
+        }
+        val builder = NotificationCompat.Builder(this, App.CHANNEL_DOWNLOADS)
+            .setSmallIcon(R.drawable.ic_stat_download)
+            .setContentTitle(item.title)
+            .setContentText("$label ${item.progress}%")
+            .setProgress(100, item.progress, false)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setContentIntent(openAppIntent())
+            .addAction(
+                0,
+                getString(R.string.notif_cancel),
+                cancelIntent(item.id)
+            )
+        return builder.build()
+    }
+
+    private fun buildWaitingNotification(): Notification {
+        return NotificationCompat.Builder(this, App.CHANNEL_DOWNLOADS)
+            .setSmallIcon(R.drawable.ic_stat_download)
+            .setContentTitle(getString(R.string.app_name))
+            .setContentText(getString(R.string.notif_downloading))
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setContentIntent(openAppIntent())
+            .build()
+    }
+
+    private fun showDone(item: DownloadItem, saved: SavedFile) {
+        val manager = getSystemService(NotificationManager::class.java)
+        val builder = NotificationCompat.Builder(this, App.CHANNEL_DOWNLOADS)
+            .setSmallIcon(R.drawable.ic_stat_download)
+            .setContentTitle(getString(R.string.notif_done))
+            .setContentText(saved.name)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(saved.name))
+            .setAutoCancel(true)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setContentIntent(openAppIntent())
+        manager.notify(DONE_NOTIFICATION_ID, builder.build())
+    }
+
+    private fun showFailed(item: DownloadItem) {
+        val manager = getSystemService(NotificationManager::class.java)
+        val builder = NotificationCompat.Builder(this, App.CHANNEL_DOWNLOADS)
+            .setSmallIcon(R.drawable.ic_stat_download)
+            .setContentTitle(getString(R.string.notif_failed))
+            .setContentText(item.title)
+            .setAutoCancel(true)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setContentIntent(openAppIntent())
+        manager.notify(DONE_NOTIFICATION_ID, builder.build())
+    }
+
+    private fun openAppIntent(): PendingIntent {
+        val intent = Intent(this, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        return PendingIntent.getActivity(this, 0, intent, pendingFlags())
+    }
+
+    private fun cancelIntent(id: String): PendingIntent {
+        val intent = Intent(this, DownloadService::class.java)
+            .setAction(ACTION_CANCEL)
+            .putExtra(EXTRA_ID, id)
+        return PendingIntent.getService(this, id.hashCode(), intent, pendingFlags())
+    }
+
+    private fun pendingFlags(): Int {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        } else {
+            PendingIntent.FLAG_UPDATE_CURRENT
+        }
+    }
+}

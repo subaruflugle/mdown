@@ -1,0 +1,3 @@
+-dontwarn com.fasterxml.jackson.**
+-keep class com.yausername.** { *; }
+-keep class com.fasterxml.jackson.** { *; }

@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">MDOWN</string>
+    <string name="tagline">نزّل فيديو أو صوت من أي لينك، بالجودة الأصلية</string>
+    <string name="hint_url">الصق لينك الفيديو هنا</string>
+    <string name="btn_download">تنزيل</string>
+    <string name="state_preparing">بجهّز التطبيق…</string>
+    <string name="state_analyzing">بجيب بيانات الفيديو…</string>
+    <string name="state_ready">اختار الصيغة</string>
+    <string name="opt_video">فيديو</string>
+    <string name="opt_audio">صوت</string>
+    <string name="opt_size_unknown">الحجم مش معروف</string>
+    <string name="err_url_empty">حط لينك الأول</string>
+    <string name="err_analyze">مش قادر أقرا اللينك ده. اتأكد إنه صح وإنه من منصة مدعومة.</string>
+    <string name="err_generic">حصلت مشكلة</string>
+    <string name="share_title">MDOWN</string>
+    <string name="share_question">تحب تنزّله فيديو ولا صوت؟</string>
+    <string name="share_waiting">بجيب بيانات الفيديو…</string>
+    <string name="btn_cancel">إلغاء</string>
+    <string name="downloads_title">التنزيلات</string>
+    <string name="downloads_empty">مفيش تنزيلات لسه</string>
+    <string name="notif_channel">التنزيلات</string>
+    <string name="notif_channel_desc">حالة التنزيلات وتقدمها</string>
+    <string name="notif_downloading">بينزل…</string>
+    <string name="notif_done">خلص التنزيل</string>
+    <string name="notif_failed">التنزيل فشل</string>
+    <string name="notif_cancel">إلغاء</string>
+    <string name="status_queued">في الانتظار</string>
+    <string name="status_downloading">بينزل</string>
+    <string name="status_processing">بيكمّل الملف…</string>
+    <string name="status_done">اتحفظ في Download/MDOWN</string>
+    <string name="status_failed">فشل</string>
+    <string name="status_canceled">اتلغى</string>
+    <string name="menu_update_engine">تحديث محرك التنزيل</string>
+    <string name="menu_engine_version">إصدار المحرك</string>
+    <string name="engine_updated">المحرك اتحدّث</string>
+    <string name="engine_up_to_date">المحرك محدّث بالفعل</string>
+    <string name="engine_updating">بحدّث المحرك…</string>
+    <string name="permission_needed">فعّل الإشعارات عشان تشوف تقدم التنزيل</string>
+    <string name="tap_to_open">اضغط تفتح</string>
+    <string name="details">تفاصيل</string>
+</resources>
