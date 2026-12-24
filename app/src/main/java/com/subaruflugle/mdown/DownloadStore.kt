@@ -7,7 +7,7 @@ enum class DownloadStatus { QUEUED, DOWNLOADING, PROCESSING, DONE, FAILED, CANCE
 data class DownloadItem(
     val id: String,
     val url: String,
-    val kind: String,
+    val pick: Pick,
     val title: String,
     var status: DownloadStatus = DownloadStatus.QUEUED,
     var progress: Int = 0,

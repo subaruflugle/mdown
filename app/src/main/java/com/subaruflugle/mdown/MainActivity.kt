@@ -105,8 +105,8 @@ class MainActivity : AppCompatActivity() {
             analyze(url)
         }
 
-        optionVideo.setOnClickListener { current?.let { startDownload(it, YtDlp.VIDEO) } }
-        optionAudio.setOnClickListener { current?.let { startDownload(it, YtDlp.AUDIO) } }
+        optionVideo.setOnClickListener { current?.let { choose(it.videoOptions, getString(R.string.choose_quality), it) } }
+        optionAudio.setOnClickListener { current?.let { choose(it.audioOptions, getString(R.string.choose_format), it) } }
         statusText.setOnLongClickListener { showLastError(); true }
         moreButton.setOnClickListener { showMenu() }
 
@@ -193,7 +193,11 @@ class MainActivity : AppCompatActivity() {
 
     private fun labelFor(pick: Pick): String {
         val size = if (pick.sizeBytes > 0) formatBytes(pick.sizeBytes) else getString(R.string.opt_size_unknown)
-        return pick.detail + " · " + size
+        return pick.label + " · " + size
+    }
+
+    private fun choose(options: List<Pick>, title: String, info: MediaInfo) {
+        Choosers.show(this, title, options) { picked -> startDownload(info, picked) }
     }
 
     private fun buildMeta(info: MediaInfo): String {
@@ -237,11 +241,11 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
-    private fun startDownload(info: MediaInfo, kind: String) {
+    private fun startDownload(info: MediaInfo, pick: Pick) {
         val item = DownloadItem(
             id = UUID.randomUUID().toString(),
             url = info.url,
-            kind = kind,
+            pick = pick,
             title = info.title
         )
         DownloadService.enqueue(this, item)

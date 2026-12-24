@@ -39,4 +39,7 @@
     <string name="permission_needed">فعّل الإشعارات عشان تشوف تقدم التنزيل</string>
     <string name="tap_to_open">اضغط تفتح</string>
     <string name="details">تفاصيل</string>
+    <string name="choose_quality">اختار الجودة</string>
+    <string name="choose_format">اختار الصيغة</string>
+    <string name="best_quality">أعلى جودة</string>
 </resources>

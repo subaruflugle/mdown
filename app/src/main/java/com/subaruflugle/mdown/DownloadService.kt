@@ -103,7 +103,7 @@ class DownloadService : Service() {
 
         try {
             val file = withContext(Dispatchers.IO) {
-                YtDlp.download(item.url, item.kind, tmp, processId(item.id)) { percent, status ->
+                YtDlp.download(item.url, item.pick, tmp, processId(item.id)) { percent, status ->
                     DownloadStore.update(item.id) {
                         it.progress = percent
                         it.status = status
