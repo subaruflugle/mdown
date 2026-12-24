@@ -16,6 +16,7 @@ import com.yausername.youtubedl_android.YoutubeDL
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -115,6 +116,14 @@ class DownloadService : Service() {
         showProgress(DownloadStore.get(item.id) ?: item)
 
         try {
+            App.ensureEngineInitialized(this@DownloadService)
+            var waited = 0
+            while (!App.ready && App.initError == null && waited < 120_000) {
+                delay(200)
+                waited += 200
+            }
+            App.initError?.let { throw IllegalStateException(it) }
+            if (!App.ready) throw IllegalStateException("محرك التنزيل لم يصبح جاهزًا خلال دقيقتين")
             val file = withContext(Dispatchers.IO) {
                 YtDlp.download(item.url, item.pick, tmp, processId(item.id)) { percent, status ->
                     DownloadStore.update(item.id) {

@@ -138,7 +138,6 @@ class MainActivity : AppCompatActivity() {
         }
         statusText.setOnLongClickListener { showLastError(); true }
 
-        if (App.initError == null && !App.ready) showStatus(getString(R.string.state_preparing))
     }
 
     private fun handleIntent(intent: Intent?) {
@@ -247,6 +246,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private suspend fun waitAndAnalyze(url: String): MediaInfo {
+        App.ensureEngineInitialized(this@MainActivity)
         var waited = 0
         while (!App.ready && App.initError == null && waited < 60_000) {
             delay(200)

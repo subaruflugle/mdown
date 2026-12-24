@@ -28,6 +28,7 @@ class App : Application() {
         private const val LIBRARY_PREFS = "youtubedl-android"
         private const val LIBRARY_DLP_VERSION = "dlpVersion"
         private const val TAG = "MDOWN"
+        @Volatile private var initializationStarted = false
 
         @Volatile
         var ready: Boolean = false
@@ -42,6 +43,10 @@ class App : Application() {
         @Synchronized
         fun whenReady(action: () -> Unit) {
             if (ready || initError != null) action() else pending.add(action)
+        }
+
+        fun ensureEngineInitialized(context: Context) {
+            (context.applicationContext as? App)?.startEngineInitialization()
         }
 
         @Synchronized
@@ -59,6 +64,13 @@ class App : Application() {
         DownloadStore.initialize(this)
         createChannel()
         resetEngineIfUpgraded()
+    }
+
+    private fun startEngineInitialization() {
+        synchronized(App::class.java) {
+            if (initializationStarted || ready || initError != null) return
+            initializationStarted = true
+        }
         scope.launch {
             try {
                 FFmpeg.getInstance().init(this@App)
