@@ -25,7 +25,7 @@ api=24
 case "$abi" in
   armeabi-v7a) arch=arm;     cpu=armv7-a; triple=armv7a-linux-androideabi; extra=(--enable-neon) ;;
   arm64-v8a)   arch=aarch64; cpu=armv8-a; triple=aarch64-linux-android;     extra=() ;;
-  x86_64)      arch=x86_64;  cpu=x86-64;  triple=x86_64-linux-android;      extra=() ;;
+  x86_64)      arch=x86_64;  cpu=x86-64;  triple=x86_64-linux-android;      extra=(--disable-x86asm) ;;
   *) echo "unknown abi: $abi" >&2; exit 1 ;;
 esac
 
