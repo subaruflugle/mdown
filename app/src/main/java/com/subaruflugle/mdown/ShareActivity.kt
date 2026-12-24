@@ -86,6 +86,7 @@ class ShareActivity : AppCompatActivity() {
     }
 
     private fun analyze(url: String) {
+        App.ensureEngineInitialized(this)
         if (!SupportedPlatforms.accepts(url)) {
             statusView.text = getString(R.string.err_unsupported_platform)
             progressView.visibility = View.GONE

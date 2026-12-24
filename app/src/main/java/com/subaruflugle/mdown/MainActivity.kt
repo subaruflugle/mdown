@@ -63,6 +63,7 @@ class MainActivity : AppCompatActivity() {
     private var analysisJob: Job? = null
     private var requiredUpdateVersion: String? = null
     private var updateDialog: AlertDialog? = null
+    private var updatePostponed = false
     private val storeListener: () -> Unit = { runOnUiThread { renderDownloads() } }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -364,12 +365,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showRequiredUpdate(version: String) {
-        if (isFinishing || isDestroyed || updateDialog?.isShowing == true) return
+        if (isFinishing || isDestroyed || updatePostponed || updateDialog?.isShowing == true) return
         updateDialog = MaterialAlertDialogBuilder(this)
             .setIcon(R.mipmap.ic_launcher)
             .setTitle(R.string.update_required_title)
             .setMessage(getString(R.string.update_required_message) + "\n\n" + version)
-            .setCancelable(false)
             .setPositiveButton(R.string.update_now) { _, _ ->
                 startActivity(
                     Intent(
@@ -378,9 +378,12 @@ class MainActivity : AppCompatActivity() {
                     )
                 )
             }
+            .setNegativeButton(R.string.update_later) { _, _ -> updatePostponed = true }
             .create()
             .also { dialog ->
-                dialog.setCanceledOnTouchOutside(false)
+                // Dismissing the screen (later, back, or tapping outside) lets him keep using the
+                // app; the reminder comes back the next time he opens it.
+                dialog.setOnDismissListener { updatePostponed = true }
                 dialog.show()
             }
     }

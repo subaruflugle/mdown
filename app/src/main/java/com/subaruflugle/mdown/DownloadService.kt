@@ -39,13 +39,25 @@ class DownloadService : Service() {
             val intent = Intent(context, DownloadService::class.java)
                 .setAction(ACTION_START)
                 .putExtra(EXTRA_ID, item.id)
-            ContextCompat.startForegroundService(context, intent)
+            startSafely(context, intent)
         }
 
         fun resumePending(context: Context) {
             if (DownloadStore.activeCount() == 0) return
             val intent = Intent(context, DownloadService::class.java).setAction(ACTION_START)
-            ContextCompat.startForegroundService(context, intent)
+            startSafely(context, intent)
+        }
+
+        /**
+         * Android 12 and newer can refuse a foreground-service start (the app is not in a state
+         * that allows one). That must not take the app down: the queue is persisted, so an item
+         * that could not start now runs the next time the app is opened.
+         */
+        private fun startSafely(context: Context, intent: Intent) {
+            try {
+                ContextCompat.startForegroundService(context, intent)
+            } catch (ignored: Throwable) {
+            }
         }
     }
 

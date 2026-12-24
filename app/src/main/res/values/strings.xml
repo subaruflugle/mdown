@@ -53,6 +53,7 @@
     <string name="choose_format">اختار الصيغة</string>
     <string name="best_quality">أعلى جودة</string>
     <string name="update_required_title">في تحديث جديد لـ MDOWN</string>
-    <string name="update_required_message">لازم تحدّث التطبيق عشان تكمل استخدامه. هتفتح صفحة الإصدار الأحدث في المتصفح لتنزيله.</string>
+    <string name="update_required_message">في نسخة أحدث فيها تصليحات مهمة. تقدر تكمل دلوقتي وتنزّلها بعدين، وهفكّرك تاني لما تفتح التطبيق.</string>
     <string name="update_now">تنزيل التحديث</string>
+    <string name="update_later">لاحقًا</string>
 </resources>

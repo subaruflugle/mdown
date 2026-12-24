@@ -29,6 +29,9 @@ jobs:
         with:
           gradle-version: '8.9'
 
+      - name: Launch test and lint
+        run: gradle :app:testDebugUnitTest :app:lintDebug --no-daemon --stacktrace
+
       - name: Build release APKs
         run: gradle :app:assembleRelease --no-daemon --stacktrace
 
