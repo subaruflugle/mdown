@@ -60,59 +60,6 @@ object Storage {
         return SavedFile(file.name, Uri.fromFile(file))
     }
 
-    /** Copies a user-selected document into Downloads without requesting broad storage access. */
-    fun saveUriToDownloads(
-        context: Context,
-        sourceUri: Uri,
-        displayName: String,
-        sourceMime: String?
-    ): SavedFile {
-        val safeName = sanitize(displayName)
-        val mime = sourceMime?.takeIf { it.isNotBlank() && it != "application/octet-stream" }
-            ?: mimeFor(safeName)
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
-            val dir = File(
-                Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
-                "MDOWN"
-            )
-            if (!dir.exists() && !dir.mkdirs()) {
-                throw IllegalStateException("Could not create the Downloads folder")
-            }
-            var target = File(dir, safeName)
-            var index = 1
-            while (target.exists()) {
-                target = File(dir, indexed(safeName, index++))
-            }
-            val input = context.contentResolver.openInputStream(sourceUri)
-                ?: throw IllegalStateException("Could not read the selected status")
-            input.use { source -> target.outputStream().use { output -> source.copyTo(output) } }
-            MediaScannerConnection.scanFile(context, arrayOf(target.absolutePath), arrayOf(mime), null)
-            return SavedFile(target.name, Uri.fromFile(target))
-        }
-        val values = ContentValues().apply {
-            put(MediaStore.MediaColumns.DISPLAY_NAME, safeName)
-            put(MediaStore.MediaColumns.MIME_TYPE, mime)
-            put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/MDOWN")
-            put(MediaStore.MediaColumns.IS_PENDING, 1)
-        }
-        val resolver = context.contentResolver
-        val destination = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
-            ?: throw IllegalStateException("Could not create the file in Downloads")
-        try {
-            val input = resolver.openInputStream(sourceUri)
-                ?: throw IllegalStateException("Could not read the selected status")
-            val output = resolver.openOutputStream(destination)
-                ?: throw IllegalStateException("Could not write to Downloads")
-            input.use { source -> output.use { target -> source.copyTo(target) } }
-            val ready = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
-            resolver.update(destination, ready, null, null)
-            return SavedFile(safeName, destination)
-        } catch (t: Throwable) {
-            resolver.delete(destination, null, null)
-            throw t
-        }
-    }
-
     fun sanitize(name: String): String {
         val cleaned = name.replace(Regex("[\\\\/:*?\"<>|\\n\\r\\t]"), " ").trim()
         return if (cleaned.isEmpty()) "mdown-file" else cleaned.take(120)

@@ -3,7 +3,7 @@ package com.subaruflugle.mdown
 import java.net.URI
 import java.util.Locale
 
-/** Link-based platforms intentionally supported by MDOWN. WhatsApp statuses use local files. */
+/** Link-based platforms intentionally supported by MDOWN. */
 object SupportedPlatforms {
     private val domains = listOf(
         "youtube.com",
@@ -11,7 +11,11 @@ object SupportedPlatforms {
         "youtube-nocookie.com",
         "tiktok.com",
         "instagram.com",
-        "instagr.am"
+        "instagr.am",
+        "facebook.com",
+        "fb.watch",
+        "fb.me",
+        "fb.com"
     )
 
     fun accepts(url: String): Boolean {

@@ -82,23 +82,6 @@
             app:backgroundTint="@color/accent"
             app:cornerRadius="16dp" />
 
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/whatsappStatusButton"
-            style="@style/Widget.Material3.Button.OutlinedButton"
-            android:layout_width="match_parent"
-            android:layout_height="52dp"
-            android:layout_marginTop="8dp"
-            android:text="@string/btn_whatsapp_status"
-            android:textSize="15sp"
-            app:cornerRadius="16dp" />
-
-        <TextView
-            style="@style/Text.Sub"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:text="@string/whatsapp_status_help" />
-
         <TextView
             android:id="@+id/statusText"
             style="@style/Text.Sub"
