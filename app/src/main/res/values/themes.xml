@@ -36,19 +36,19 @@
         <item name="colorPrimary">@color/accent</item>
     </style>
 
-    <style name="Text.Title">
+    <style name="Text.Title" parent="">
         <item name="android:textColor">@color/text_primary</item>
         <item name="android:textSize">22sp</item>
         <item name="android:textStyle">bold</item>
         <item name="android:letterSpacing">0.14</item>
     </style>
 
-    <style name="Text.Sub">
+    <style name="Text.Sub" parent="">
         <item name="android:textColor">@color/text_secondary</item>
         <item name="android:textSize">13sp</item>
     </style>
 
-    <style name="Text.Section">
+    <style name="Text.Section" parent="">
         <item name="android:textColor">@color/text_primary</item>
         <item name="android:textSize">15sp</item>
         <item name="android:textStyle">bold</item>
