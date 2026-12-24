@@ -12,6 +12,7 @@
     <string name="whatsapp_status_wrong_folder">اختار مجلد .Statuses أو مجلد Media الخاص بواتساب</string>
     <string name="whatsapp_status_error">ماقدرتش أقرأ مجلد الحالات. اتأكد إنك سمحت بالوصول للمجلد.</string>
     <string name="err_unsupported_platform">الرابط مش من منصة مدعومة أو المحتوى مش متاح للتنزيل.</string>
+    <string name="err_spotify_unavailable">Spotify ما بيسمحش بتنزيل الأغاني كملفات من التطبيق. استخدم التنزيل دون إنترنت داخل تطبيق Spotify.</string>
     <string name="state_preparing">بجهّز التطبيق…</string>
     <string name="state_analyzing">بجيب بيانات الفيديو…</string>
     <string name="state_ready">اختار الصيغة</string>

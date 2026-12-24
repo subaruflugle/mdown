@@ -153,6 +153,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun analyze(url: String) {
+        if (SupportedPlatforms.isSpotify(url)) {
+            lastError = getString(R.string.err_spotify_unavailable)
+            showStatus(lastError.orEmpty())
+            return
+        }
         if (!SupportedPlatforms.accepts(url)) {
             lastError = getString(R.string.err_unsupported_platform)
             showStatus(lastError.orEmpty())
