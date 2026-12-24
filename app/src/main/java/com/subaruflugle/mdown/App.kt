@@ -5,6 +5,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
 import android.os.Build
+import android.util.Log
 import com.yausername.ffmpeg.FFmpeg
 import com.yausername.youtubedl_android.YoutubeDL
 import kotlinx.coroutines.CoroutineScope
@@ -13,6 +14,9 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 class App : Application() {
 
@@ -20,6 +24,10 @@ class App : Application() {
         const val CHANNEL_DOWNLOADS = "downloads"
         private const val PREFS = "mdown"
         private const val KEY_ENGINE_MARKER = "engine_marker"
+        private const val KEY_ENGINE_UPDATE_DAY = "engine_update_day"
+        private const val LIBRARY_PREFS = "youtubedl-android"
+        private const val LIBRARY_DLP_VERSION = "dlpVersion"
+        private const val TAG = "MDOWN"
 
         @Volatile
         var ready: Boolean = false
@@ -54,6 +62,7 @@ class App : Application() {
             try {
                 FFmpeg.getInstance().init(this@App)
                 YoutubeDL.getInstance().init(this@App)
+                updateEngineIfDue()
                 ready = true
             } catch (t: Throwable) {
                 initError = t.message ?: t.toString()
@@ -62,20 +71,41 @@ class App : Application() {
         }
     }
 
-    /**
-     * yt-dlp and python ship inside the APK, matched to each other. When the app is updated,
-     * drop the unpacked engine so it is written again from the new APK: an engine left over from
-     * an older install (or one a previous update replaced) would not run.
-     */
+    /** Re-extract the bundled engine after upgrades and invalidate any previously cached update. */
     private fun resetEngineIfUpgraded() {
         try {
             val prefs = getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             val marker = prefs.getString(KEY_ENGINE_MARKER, null)
             if (marker != BuildConfig.VERSION_NAME) {
                 File(noBackupFilesDir, "youtubedl-android/yt-dlp").deleteRecursively()
-                prefs.edit().putString(KEY_ENGINE_MARKER, BuildConfig.VERSION_NAME).apply()
+                getSharedPreferences(LIBRARY_PREFS, Context.MODE_PRIVATE)
+                    .edit().remove(LIBRARY_DLP_VERSION).apply()
+                prefs.edit()
+                    .putString(KEY_ENGINE_MARKER, BuildConfig.VERSION_NAME)
+                    .remove(KEY_ENGINE_UPDATE_DAY)
+                    .apply()
             }
         } catch (ignored: Throwable) {
+        }
+    }
+
+    /**
+     * Sites frequently change their extractors. Refresh the stable yt-dlp release once per day;
+     * if the network or update server is unavailable, keep the bundled version and continue.
+     */
+    private fun updateEngineIfDue() {
+        val prefs = getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val day = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+        if (prefs.getString(KEY_ENGINE_UPDATE_DAY, null) == day) return
+
+        try {
+            YoutubeDL.getInstance().updateYoutubeDL(
+                this,
+                YoutubeDL.UpdateChannel.STABLE
+            )
+            prefs.edit().putString(KEY_ENGINE_UPDATE_DAY, day).apply()
+        } catch (t: Throwable) {
+            Log.w(TAG, "yt-dlp update failed; continuing with the bundled engine", t)
         }
     }
 
