@@ -106,10 +106,10 @@ class MainActivity : AppCompatActivity() {
         }
 
         optionVideo.setOnClickListener {
-            current?.let { info -> info.video?.let { startDownload(info, it) } }
+            current?.let { info -> choose(info.videoOptions, getString(R.string.choose_quality), info) }
         }
         optionAudio.setOnClickListener {
-            current?.let { info -> info.audio?.let { startDownload(info, it) } }
+            current?.let { info -> choose(info.audioOptions, getString(R.string.choose_format), info) }
         }
         statusText.setOnLongClickListener { showLastError(); true }
         moreButton.setOnClickListener { showMenu() }
@@ -197,7 +197,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun labelFor(pick: Pick): String {
         val size = if (pick.sizeBytes > 0) formatBytes(pick.sizeBytes) else getString(R.string.opt_size_unknown)
-        return pick.detail + " · " + size
+        return pick.label + " · " + size
     }
 
     private fun buildMeta(info: MediaInfo): String {
@@ -239,6 +239,10 @@ class MainActivity : AppCompatActivity() {
             .setMessage(text)
             .setPositiveButton(android.R.string.ok, null)
             .show()
+    }
+
+    private fun choose(options: List<Pick>, title: String, info: MediaInfo) {
+        Choosers.show(this, title, options) { picked -> startDownload(info, picked) }
     }
 
     private fun startDownload(info: MediaInfo, pick: Pick) {
