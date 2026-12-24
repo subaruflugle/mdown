@@ -38,7 +38,7 @@ object YtDlp {
         var root = JSONObject(extractJson(response.out))
         val entries = root.optJSONArray("entries")
         if (entries != null && entries.length() > 0) {
-            root.optJSONObject(0)?.let { root = it }
+            entries.optJSONObject(0)?.let { root = it }
         }
 
         val title = root.optString("title").ifBlank {
