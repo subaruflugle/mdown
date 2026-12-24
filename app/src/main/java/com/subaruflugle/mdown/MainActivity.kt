@@ -105,8 +105,12 @@ class MainActivity : AppCompatActivity() {
             analyze(url)
         }
 
-        optionVideo.setOnClickListener { current?.let { choose(it.videoOptions, getString(R.string.choose_quality), it) } }
-        optionAudio.setOnClickListener { current?.let { choose(it.audioOptions, getString(R.string.choose_format), it) } }
+        optionVideo.setOnClickListener {
+            current?.let { info -> info.video?.let { startDownload(info, it) } }
+        }
+        optionAudio.setOnClickListener {
+            current?.let { info -> info.audio?.let { startDownload(info, it) } }
+        }
         statusText.setOnLongClickListener { showLastError(); true }
         moreButton.setOnClickListener { showMenu() }
 
@@ -193,11 +197,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun labelFor(pick: Pick): String {
         val size = if (pick.sizeBytes > 0) formatBytes(pick.sizeBytes) else getString(R.string.opt_size_unknown)
-        return pick.label + " · " + size
-    }
-
-    private fun choose(options: List<Pick>, title: String, info: MediaInfo) {
-        Choosers.show(this, title, options) { picked -> startDownload(info, picked) }
+        return pick.detail + " · " + size
     }
 
     private fun buildMeta(info: MediaInfo): String {

@@ -11,8 +11,8 @@ android {
         applicationId = "com.subaruflugle.mdown"
         minSdk = 24
         targetSdk = 34
-        versionCode = 3
-        versionName = "1.1.0"
+        versionCode = 4
+        versionName = "1.2.0"
         resourceConfigurations += listOf("ar", "en")
     }
 

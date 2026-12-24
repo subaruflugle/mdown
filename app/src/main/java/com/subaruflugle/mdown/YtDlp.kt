@@ -5,14 +5,13 @@ import com.yausername.youtubedl_android.YoutubeDLRequest
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** One choice the user can pick: a video quality, or an audio format. */
+/** One of the two things the user can get: the video file or the audio file, as served. */
 data class Pick(
     val kind: String,
     val label: String,
     val detail: String,
     val sizeBytes: Long,
-    val formatSelector: String,
-    val audioFormat: String?
+    val formatSelector: String
 )
 
 data class MediaInfo(
@@ -21,22 +20,19 @@ data class MediaInfo(
     val durationSec: Int,
     val thumbnail: String?,
     val uploader: String?,
-    val videoOptions: List<Pick>,
-    val audioOptions: List<Pick>
-) {
-    val video: Pick? get() = videoOptions.firstOrNull()
-    val audio: Pick? get() = audioOptions.firstOrNull()
-}
+    val video: Pick?,
+    val audio: Pick?
+)
 
 /**
- * Thin wrapper over the bundled yt-dlp: read a link's qualities and sizes, then download the
- * one the user picked. Video always ends up as MP4, audio as MP3 or M4A. No server involved.
+ * Thin wrapper over the bundled yt-dlp. It reads a link's streams and their sizes, then downloads
+ * the original stream untouched: no re-encode, no quality choice. Video is MP4 with sound, audio is
+ * M4A, wherever the platform serves them.
  */
 object YtDlp {
 
     const val VIDEO = "video"
     const val AUDIO = "audio"
-    private const val MAX_QUALITIES = 6
 
     fun analyze(url: String): MediaInfo {
         val request = YoutubeDLRequest(url)
@@ -80,68 +76,66 @@ object YtDlp {
             combined.add(root)
         }
 
-        val bestAudio = audioOnly.maxByOrNull { audioRank(it) }
-        val audioBytes = bestAudio?.let { sizeOf(it, duration) } ?: 0L
+        val mp4Video = videoOnly.filter { it.optString("ext") == "mp4" }
+        val mp4Audio = audioOnly.filter { it.optString("ext") == "m4a" }
+        val mp4Combined = combined.filter { it.optString("ext") == "mp4" }
 
-        val videoOptions = mutableListOf<Pick>()
-        val heights = sortedSetOf<Int>(compareByDescending { it })
-        videoOnly.mapNotNullTo(heights) { it.optInt("height", 0).takeIf { h -> h > 0 } }
-        if (heights.isEmpty()) {
-            combined.mapNotNullTo(heights) { it.optInt("height", 0).takeIf { h -> h > 0 } }
+        // Audio: the platform's own M4A stream when there is one.
+        val audioSource = mp4Audio.maxByOrNull { audioRank(it) }
+            ?: audioOnly.maxByOrNull { audioRank(it) }
+        val audio: Pick? = audioSource?.let {
+            val ext = it.optString("ext", "m4a")
+            Pick(
+                AUDIO,
+                "صوت",
+                if (ext == "m4a") "m4a" else ext,
+                sizeOf(it, duration),
+                "ba[ext=m4a]/ba/b"
+            )
         }
+        val audioBytes = audioSource?.let { sizeOf(it, duration) } ?: 0L
 
-        if (heights.isEmpty()) {
-            val single = combined.maxByOrNull { videoRank(it) } ?: videoOnly.maxByOrNull { videoRank(it) }
-            if (single != null) {
-                videoOptions.add(
-                    Pick(
-                        VIDEO, "الأفضل", "mp4", sizeOf(single, duration),
-                        "bv*+ba/b", null
-                    )
-                )
-            }
+        // Video: the best MP4 picture, with its own audio track when the platform splits them.
+        var video: Pick? = null
+        val bestMp4Video = mp4Video.maxByOrNull { videoRank(it) }
+        if (bestMp4Video != null) {
+            val height = bestMp4Video.optInt("height", 0)
+            video = Pick(
+                VIDEO,
+                "فيديو",
+                if (height > 0) "mp4 · ${height}p" else "mp4",
+                sizeOf(bestMp4Video, duration) + audioBytes,
+                "bv*[ext=mp4]+ba[ext=m4a]/bv*[ext=mp4]+ba/b[ext=m4a]"
+            )
         } else {
-            for (height in heights.take(MAX_QUALITIES)) {
-                val videoAtHeight = videoOnly.filter { it.optInt("height", 0) == height }
-                    .maxByOrNull { videoRank(it) }
-                val combinedAtHeight = combined.filter { it.optInt("height", 0) == height }
-                    .maxByOrNull { videoRank(it) }
-                val bytes = when {
-                    videoAtHeight != null -> sizeOf(videoAtHeight, duration) + audioBytes
-                    combinedAtHeight != null -> sizeOf(combinedAtHeight, duration)
-                    else -> 0L
-                }
-                videoOptions.add(
-                    Pick(
-                        VIDEO, "${height}p", "mp4 · ${height}p", bytes,
-                        "bv*[height<=$height]+ba/b[height<=$height]", null
-                    )
+            val progressive = mp4Combined.maxByOrNull { videoRank(it) }
+            if (progressive != null) {
+                val height = progressive.optInt("height", 0)
+                video = Pick(
+                    VIDEO,
+                    "فيديو",
+                    if (height > 0) "mp4 · ${height}p" else "mp4",
+                    sizeOf(progressive, duration),
+                    "b[ext=mp4]"
                 )
-            }
-        }
-
-        val audioOptions = mutableListOf<Pick>()
-        if (bestAudio != null || combined.isNotEmpty()) {
-            val m4aBytes = if (bestAudio != null && bestAudio.optString("ext") == "m4a") {
-                audioBytes
-            } else if (duration > 0) {
-                duration * 128_000L / 8L
             } else {
-                0L
+                // No MP4 anywhere: take the original file the platform serves rather than convert it.
+                val fallback = (combined + videoOnly).maxByOrNull { videoRank(it) }
+                if (fallback != null) {
+                    val ext = fallback.optString("ext", "mp4")
+                    val height = fallback.optInt("height", 0)
+                    video = Pick(
+                        VIDEO,
+                        "فيديو",
+                        if (height > 0) "$ext · ${height}p" else ext,
+                        sizeOf(fallback, duration) + if (videoOnly.contains(fallback)) audioBytes else 0L,
+                        "bv*+ba/b"
+                    )
+                }
             }
-            val mp3Bytes = if (duration > 0) duration * 256_000L / 8L else 0L
-            audioOptions.add(
-                Pick(AUDIO, "M4A", "m4a · أعلى جودة", m4aBytes, "ba[ext=m4a]/ba/b", "m4a")
-            )
-            audioOptions.add(
-                Pick(AUDIO, "MP3", "mp3 · 256 kbps", mp3Bytes, "ba/b", "mp3")
-            )
         }
 
-        return MediaInfo(
-            url, title, duration, thumbnail, uploader,
-            videoOptions, audioOptions
-        )
+        return MediaInfo(url, title, duration, thumbnail, uploader, video, audio)
     }
 
     /** Runs yt-dlp for real, reporting progress as a percentage of the whole download. */
@@ -161,14 +155,11 @@ object YtDlp {
         request.addOption("-f", pick.formatSelector)
 
         val phases: Int
-        if (pick.audioFormat != null) {
-            request.addOption("-x")
-            request.addOption("--audio-format", pick.audioFormat)
-            request.addOption("--audio-quality", "0")
+        if (pick.kind == AUDIO) {
             phases = 1
         } else {
+            // Streams are copied, never re-encoded: ffmpeg only puts picture and sound in one MP4.
             request.addOption("--merge-output-format", "mp4")
-            request.addOption("-S", "codec:h264,ext:mp4:m4a")
             phases = 2
         }
 
@@ -180,7 +171,7 @@ object YtDlp {
                 phase = (phase + 1).coerceAtMost(phases)
                 lastReported = -1
             }
-            if (line.contains("[Merger]") || line.contains("[ExtractAudio]")) {
+            if (line.contains("[Merger]")) {
                 onProgress(99, DownloadStatus.PROCESSING)
                 return@execute
             }

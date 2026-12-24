@@ -57,8 +57,8 @@ class ShareActivity : AppCompatActivity() {
         cancelButton = findViewById(R.id.shareCancel)
 
         cancelButton.setOnClickListener { finish() }
-        videoOption.setOnClickListener { chooseVideo() }
-        audioOption.setOnClickListener { chooseAudio() }
+        videoOption.setOnClickListener { info?.video?.let { start(it) } }
+        audioOption.setOnClickListener { info?.audio?.let { start(it) } }
 
         val shared = intent?.getStringExtra(Intent.EXTRA_TEXT)?.trim().orEmpty()
         val url = MainActivity.extractUrl(shared)
@@ -110,20 +110,11 @@ class ShareActivity : AppCompatActivity() {
 
     private fun labelFor(pick: Pick): String {
         val size = if (pick.sizeBytes > 0) MainActivity.formatBytes(pick.sizeBytes) else ""
-        return if (size.isEmpty()) pick.label else pick.label + " · " + size
+        return if (size.isEmpty()) pick.detail else pick.detail + " · " + size
     }
 
-    private fun chooseVideo() {
+    private fun start(pick: Pick) {
         val result = info ?: return
-        Choosers.show(this, getString(R.string.choose_quality), result.videoOptions) { start(result, it) }
-    }
-
-    private fun chooseAudio() {
-        val result = info ?: return
-        Choosers.show(this, getString(R.string.choose_format), result.audioOptions) { start(result, it) }
-    }
-
-    private fun start(result: MediaInfo, pick: Pick) {
         val item = DownloadItem(
             id = UUID.randomUUID().toString(),
             url = result.url,
