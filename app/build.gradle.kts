@@ -11,37 +11,14 @@ android {
         applicationId = "com.subaruflugle.mdown"
         minSdk = 24
         targetSdk = 34
-        versionCode = 15
-        versionName = "1.5.5"
+        versionCode = 16
+        versionName = "1.5.6"
         resourceConfigurations += listOf("ar", "en")
-    }
-
-    // The keystore in this repository is the app's own release key, kept in the repo so the
-    // build can sign without extra setup. Passwords can be overridden from the environment.
-    val storePath = System.getenv("SIGNING_STORE_FILE") ?: "keystore/mdown-release.jks"
-    val storePass = System.getenv("SIGNING_STORE_PASSWORD") ?: "mdown2026"
-    val aliasName = System.getenv("SIGNING_KEY_ALIAS") ?: "mdown"
-    val keyPass = System.getenv("SIGNING_KEY_PASSWORD") ?: "mdown2026"
-    val storeFileRef = rootProject.file(storePath)
-    val signingReady = storeFileRef.exists()
-
-    signingConfigs {
-        if (signingReady) {
-            create("release") {
-                storeFile = storeFileRef
-                storePassword = storePass
-                keyAlias = aliasName
-                keyPassword = keyPass
-            }
-        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
-            if (signingReady) {
-                signingConfig = signingConfigs.getByName("release")
-            }
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }

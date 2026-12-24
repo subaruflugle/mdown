@@ -40,6 +40,12 @@ class DownloadService : Service() {
                 .putExtra(EXTRA_ID, item.id)
             ContextCompat.startForegroundService(context, intent)
         }
+
+        fun resumePending(context: Context) {
+            if (DownloadStore.activeCount() == 0) return
+            val intent = Intent(context, DownloadService::class.java).setAction(ACTION_START)
+            ContextCompat.startForegroundService(context, intent)
+        }
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -68,7 +74,9 @@ class DownloadService : Service() {
                 }
             }
         }
-        return START_NOT_STICKY
+        // The queue is persisted by DownloadStore, so a sticky restart can safely resume it
+        // even when Android recreates this service with a null intent.
+        return START_STICKY
     }
 
     private fun processId(id: String) = "mdown-$id"

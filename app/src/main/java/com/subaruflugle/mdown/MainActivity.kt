@@ -23,7 +23,9 @@ import com.google.android.material.card.MaterialCardView
 import com.google.android.material.textfield.TextInputEditText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -54,6 +56,8 @@ class MainActivity : AppCompatActivity() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var current: MediaInfo? = null
     private var lastError: String? = null
+    private var analysisToken = 0L
+    private var analysisJob: Job? = null
     private val storeListener: () -> Unit = { runOnUiThread { renderDownloads() } }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -61,7 +65,6 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
         bindViews()
         askForNotifications()
-        DownloadStore.listen(storeListener)
         renderDownloads()
         handleIntent(intent)
     }
@@ -75,11 +78,19 @@ class MainActivity : AppCompatActivity() {
         super.onStart()
         DownloadStore.listen(storeListener)
         renderDownloads()
+        DownloadService.resumePending(this)
     }
 
     override fun onStop() {
         DownloadStore.stopListening(storeListener)
         super.onStop()
+    }
+
+    override fun onDestroy() {
+        analysisToken++
+        analysisJob?.cancel()
+        scope.cancel()
+        super.onDestroy()
     }
 
     private fun bindViews() {
@@ -153,17 +164,20 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun analyze(url: String) {
+        val token = ++analysisToken
+        analysisJob?.cancel()
+        current = null
+        optionsCard.visibility = View.GONE
         if (!SupportedPlatforms.accepts(url)) {
             lastError = getString(R.string.err_unsupported_platform)
             showStatus(lastError.orEmpty())
+            downloadButton.isEnabled = true
             return
         }
-        current = null
-        optionsCard.visibility = View.GONE
         showStatus(getString(R.string.state_analyzing))
         downloadButton.isEnabled = false
 
-        scope.launch {
+        analysisJob = scope.launch {
             val outcome = withContext(Dispatchers.IO) {
                 try {
                     Result.success(waitAndAnalyze(url))
@@ -171,6 +185,7 @@ class MainActivity : AppCompatActivity() {
                     Result.failure<MediaInfo>(t)
                 }
             }
+            if (token != analysisToken || isFinishing || isDestroyed) return@launch
             downloadButton.isEnabled = true
             outcome.onSuccess { showOptions(it) }
             outcome.onFailure { showError(it) }
@@ -227,6 +242,7 @@ class MainActivity : AppCompatActivity() {
             waited += 200
         }
         App.initError?.let { throw IllegalStateException(it) }
+        if (!App.ready) throw IllegalStateException("محرك التنزيل لم يصبح جاهزًا خلال دقيقة")
         return YtDlp.analyze(url)
     }
 
@@ -272,7 +288,7 @@ class MainActivity : AppCompatActivity() {
                     null
                 }
             }
-            if (bitmap != null) thumbImage.setImageBitmap(bitmap)
+            if (bitmap != null && current?.thumbnail == url) thumbImage.setImageBitmap(bitmap)
         }
     }
 

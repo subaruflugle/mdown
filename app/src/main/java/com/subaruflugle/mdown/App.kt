@@ -56,6 +56,7 @@ class App : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        DownloadStore.initialize(this)
         createChannel()
         resetEngineIfUpgraded()
         scope.launch {

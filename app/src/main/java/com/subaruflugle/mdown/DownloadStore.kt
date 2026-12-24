@@ -1,5 +1,8 @@
 package com.subaruflugle.mdown
 
+import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
 import java.util.concurrent.CopyOnWriteArrayList
 
 enum class DownloadStatus { QUEUED, DOWNLOADING, PROCESSING, DONE, FAILED, CANCELED }
@@ -15,16 +18,52 @@ data class DownloadItem(
     var fileName: String? = null
 )
 
-/** In-memory list of this session's downloads, shared by the service and the screens. */
+/** Persistent list of downloads shared by the service and the screens. */
 object DownloadStore {
 
+    private const val PREFS = "download_store"
+    private const val KEY_ITEMS = "items"
     private val items = mutableListOf<DownloadItem>()
     private val listeners = CopyOnWriteArrayList<() -> Unit>()
+    private var initialized = false
+    private var preferences: android.content.SharedPreferences? = null
 
-    fun snapshot(): List<DownloadItem> = synchronized(items) { items.toList() }
+    fun initialize(context: Context) {
+        synchronized(items) {
+            if (initialized) return
+            preferences = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            val saved = preferences?.getString(KEY_ITEMS, null)
+            if (!saved.isNullOrBlank()) {
+                runCatching {
+                    val array = JSONArray(saved)
+                    for (index in 0 until array.length()) {
+                        array.optJSONObject(index)?.let { obj ->
+                            itemFromJson(obj)?.let(items::add)
+                        }
+                    }
+                }
+            }
+            // A process may have died while a download was active. Queue it again; yt-dlp can
+            // continue from its temporary file when possible, otherwise it safely restarts.
+            items.forEach { item ->
+                if (item.status == DownloadStatus.DOWNLOADING || item.status == DownloadStatus.PROCESSING) {
+                    item.status = DownloadStatus.QUEUED
+                    item.progress = 0
+                    item.message = null
+                }
+            }
+            initialized = true
+            persistLocked()
+        }
+    }
+
+    fun snapshot(): List<DownloadItem> = synchronized(items) { items.map { it.copy() } }
 
     fun add(item: DownloadItem) {
-        synchronized(items) { items.add(0, item) }
+        synchronized(items) {
+            items.add(0, item)
+            persistLocked()
+        }
         notifyChanged()
     }
 
@@ -35,7 +74,10 @@ object DownloadStore {
     }
 
     fun update(id: String, block: (DownloadItem) -> Unit) {
-        synchronized(items) { items.firstOrNull { it.id == id }?.let(block) }
+        synchronized(items) {
+            items.firstOrNull { it.id == id }?.let(block)
+            persistLocked()
+        }
         notifyChanged()
     }
 
@@ -54,6 +96,50 @@ object DownloadStore {
     fun stopListening(listener: () -> Unit) {
         listeners.remove(listener)
     }
+
+    private fun persistLocked() {
+        val array = JSONArray()
+        items.forEach { item ->
+            array.put(
+                JSONObject()
+                    .put("id", item.id)
+                    .put("url", item.url)
+                    .put("pick", JSONObject()
+                        .put("kind", item.pick.kind)
+                        .put("label", item.pick.label)
+                        .put("detail", item.pick.detail)
+                        .put("sizeBytes", item.pick.sizeBytes)
+                        .put("formatSelector", item.pick.formatSelector))
+                    .put("title", item.title)
+                    .put("status", item.status.name)
+                    .put("progress", item.progress)
+                    .put("message", item.message)
+                    .put("fileName", item.fileName)
+            )
+        }
+        preferences?.edit()?.putString(KEY_ITEMS, array.toString())?.apply()
+    }
+
+    private fun itemFromJson(obj: JSONObject): DownloadItem? = runCatching {
+        val pick = obj.getJSONObject("pick")
+        DownloadItem(
+            id = obj.getString("id"),
+            url = obj.getString("url"),
+            pick = Pick(
+                kind = pick.getString("kind"),
+                label = pick.getString("label"),
+                detail = pick.getString("detail"),
+                sizeBytes = pick.optLong("sizeBytes", 0L),
+                formatSelector = pick.getString("formatSelector")
+            ),
+            title = obj.optString("title", "video"),
+            status = runCatching { DownloadStatus.valueOf(obj.optString("status")) }
+                .getOrDefault(DownloadStatus.FAILED),
+            progress = obj.optInt("progress", 0).coerceIn(0, 100),
+            message = if (obj.isNull("message")) null else obj.optString("message"),
+            fileName = if (obj.isNull("fileName")) null else obj.optString("fileName")
+        )
+    }.getOrNull()
 
     private fun notifyChanged() {
         listeners.forEach { it() }
