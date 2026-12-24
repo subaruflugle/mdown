@@ -52,6 +52,14 @@ object Storage {
         return SavedFile(target.name, Uri.fromFile(target))
     }
 
+    /** Already inside Download/MDOWN: just make it visible to the gallery and the files app. */
+    fun registerExisting(context: Context, file: File): SavedFile {
+        MediaScannerConnection.scanFile(
+            context, arrayOf(file.absolutePath), arrayOf(mimeFor(file.name)), null
+        )
+        return SavedFile(file.name, Uri.fromFile(file))
+    }
+
     fun sanitize(name: String): String {
         val cleaned = name.replace(Regex("[\\\\/:*?\"<>|\\n\\r\\t]"), " ").trim()
         return if (cleaned.isEmpty()) "mdown-file" else cleaned.take(120)

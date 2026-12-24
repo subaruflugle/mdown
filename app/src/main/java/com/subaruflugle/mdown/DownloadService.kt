@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
+import android.os.Environment
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
@@ -90,9 +91,13 @@ class DownloadService : Service() {
     }
 
     private suspend fun runItem(item: DownloadItem) {
-        val tmp = File(cacheDir, "dl/" + item.id)
-        tmp.deleteRecursively()
-        tmp.mkdirs()
+        // On Android 9 and older the file is written straight into Download/MDOWN, so a finished
+        // download is never copied a second time.
+        val direct = directDownloadsDir()
+        val tmp = direct ?: File(cacheDir, "dl/" + item.id).also {
+            it.deleteRecursively()
+            it.mkdirs()
+        }
 
         DownloadStore.update(item.id) {
             it.status = DownloadStatus.DOWNLOADING
@@ -114,7 +119,11 @@ class DownloadService : Service() {
 
             val displayName = Storage.sanitize(file.name)
             val saved = withContext(Dispatchers.IO) {
-                Storage.saveToDownloads(this@DownloadService, file, displayName)
+                if (direct != null && file.parentFile?.absolutePath == direct.absolutePath) {
+                    Storage.registerExisting(this@DownloadService, file)
+                } else {
+                    Storage.saveToDownloads(this@DownloadService, file, displayName)
+                }
             }
 
             DownloadStore.update(item.id) {
@@ -123,10 +132,10 @@ class DownloadService : Service() {
                 it.fileName = saved.name
             }
             showDone(item, saved)
-            tmp.deleteRecursively()
+            if (tmp != direct) tmp.deleteRecursively()
         } catch (canceled: YoutubeDL.CanceledException) {
             DownloadStore.update(item.id) { it.status = DownloadStatus.CANCELED }
-            tmp.deleteRecursively()
+            if (tmp != direct) tmp.deleteRecursively()
         } catch (t: Throwable) {
             val reason = (t.message ?: t.toString()).trim()
             DownloadStore.update(item.id) {
@@ -134,8 +143,17 @@ class DownloadService : Service() {
                 it.message = reason.take(600)
             }
             showFailed(item)
-            tmp.deleteRecursively()
+            if (tmp != direct) tmp.deleteRecursively()
         }
+    }
+
+    private fun directDownloadsDir(): File? {
+        if (Build.VERSION.SDK_INT > Build.VERSION_CODES.P) return null
+        val dir = File(
+            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
+            "MDOWN"
+        )
+        return if (dir.exists() || dir.mkdirs()) dir else null
     }
 
     private fun startInForeground(notification: Notification) {

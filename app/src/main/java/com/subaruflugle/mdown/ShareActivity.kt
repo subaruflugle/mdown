@@ -3,12 +3,12 @@ package com.subaruflugle.mdown
 import android.content.Intent
 import android.os.Bundle
 import android.view.View
-import android.view.Window
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.button.MaterialButton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -19,13 +19,14 @@ import kotlinx.coroutines.withContext
 import java.util.UUID
 
 /**
- * Opens when a link is shared into MDOWN from another app: a small floating dialog that asks
- * video or music, with the size of each, then starts the download and closes.
+ * Opens when a link is shared into MDOWN from another app: a sheet at the bottom of the screen
+ * asking video or song, with the size of each, then starts the download and closes.
  */
 class ShareActivity : AppCompatActivity() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var info: MediaInfo? = null
+    private var sheet: BottomSheetDialog? = null
 
     private lateinit var titleView: TextView
     private lateinit var statusView: TextView
@@ -39,36 +40,46 @@ class ShareActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        supportRequestWindowFeature(Window.FEATURE_NO_TITLE)
-        setContentView(R.layout.activity_share)
-        window?.setLayout(
-            (resources.displayMetrics.widthPixels * 0.94f).toInt(),
-            android.view.ViewGroup.LayoutParams.WRAP_CONTENT
-        )
 
-        titleView = findViewById(R.id.shareTitle)
-        statusView = findViewById(R.id.shareStatus)
-        progressView = findViewById(R.id.shareProgress)
-        optionsGroup = findViewById(R.id.shareOptions)
-        videoOption = findViewById(R.id.shareVideo)
-        audioOption = findViewById(R.id.shareAudio)
-        videoSizeView = findViewById(R.id.shareVideoSize)
-        audioSizeView = findViewById(R.id.shareAudioSize)
-        cancelButton = findViewById(R.id.shareCancel)
+        val dialog = BottomSheetDialog(this)
+        val content = layoutInflater.inflate(R.layout.activity_share, null)
+        dialog.setContentView(content)
+        dialog.setCanceledOnTouchOutside(true)
+        dialog.setOnDismissListener {
+            sheet = null
+            if (!isFinishing) finish()
+        }
+        sheet = dialog
 
-        cancelButton.setOnClickListener { finish() }
+        titleView = content.findViewById(R.id.shareTitle)
+        statusView = content.findViewById(R.id.shareStatus)
+        progressView = content.findViewById(R.id.shareProgress)
+        optionsGroup = content.findViewById(R.id.shareOptions)
+        videoOption = content.findViewById(R.id.shareVideo)
+        audioOption = content.findViewById(R.id.shareAudio)
+        videoSizeView = content.findViewById(R.id.shareVideoSize)
+        audioSizeView = content.findViewById(R.id.shareAudioSize)
+        cancelButton = content.findViewById(R.id.shareCancel)
+
+        cancelButton.setOnClickListener { dialog.dismiss() }
         videoOption.setOnClickListener {
-            info?.let { result -> Choosers.show(this, getString(R.string.choose_quality), result.videoOptions) { start(result, it) } }
+            info?.let { result ->
+                Choosers.show(this, getString(R.string.choose_quality), result.videoOptions) { start(result, it) }
+            }
         }
         audioOption.setOnClickListener {
-            info?.let { result -> Choosers.show(this, getString(R.string.choose_format), result.audioOptions) { start(result, it) } }
+            info?.let { result ->
+                Choosers.show(this, getString(R.string.choose_format), result.audioOptions) { start(result, it) }
+            }
         }
+
+        dialog.show()
 
         val shared = intent?.getStringExtra(Intent.EXTRA_TEXT)?.trim().orEmpty()
         val url = MainActivity.extractUrl(shared)
         if (url.isEmpty()) {
             toast(getString(R.string.err_analyze))
-            finish()
+            dialog.dismiss()
             return
         }
         analyze(url)
@@ -126,6 +137,7 @@ class ShareActivity : AppCompatActivity() {
         )
         DownloadService.enqueue(this, item)
         toast(getString(R.string.status_queued))
+        sheet?.dismiss()
         finish()
     }
 

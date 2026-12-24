@@ -30,6 +30,14 @@
         <item name="android:colorBackground">@color/bg</item>
     </style>
 
+    <style name="Theme.Mdown.Transparent" parent="Theme.Mdown">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:backgroundDimEnabled">false</item>
+    </style>
+
     <style name="ThemeOverlay.Mdown.Dialog" parent="ThemeOverlay.Material3.MaterialAlertDialog">
         <item name="colorSurface">@color/surface2</item>
         <item name="colorOnSurface">@color/text_primary</item>
