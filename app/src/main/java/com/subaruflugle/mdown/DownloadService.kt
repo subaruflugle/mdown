@@ -218,10 +218,16 @@ class DownloadService : Service() {
 
     private fun showFailed(item: DownloadItem) {
         val manager = getSystemService(NotificationManager::class.java)
+        val reason = item.message?.lineSequence()
+            ?.map { it.trim() }
+            ?.lastOrNull { it.isNotEmpty() }
+            ?.take(300)
+            ?: item.title
         val builder = NotificationCompat.Builder(this, App.CHANNEL_DOWNLOADS)
             .setSmallIcon(R.drawable.ic_stat_download)
             .setContentTitle(getString(R.string.notif_failed))
-            .setContentText(item.title)
+            .setContentText(reason)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(reason))
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setContentIntent(openAppIntent())

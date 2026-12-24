@@ -11,8 +11,8 @@ android {
         applicationId = "com.subaruflugle.mdown"
         minSdk = 24
         targetSdk = 34
-        versionCode = 6
-        versionName = "1.3.1"
+        versionCode = 7
+        versionName = "1.3.2"
         resourceConfigurations += listOf("ar", "en")
     }
 
@@ -64,6 +64,10 @@ android {
         resources {
             excludes += setOf("META-INF/DEPENDENCIES", "META-INF/LICENSE*", "META-INF/NOTICE*")
         }
+    }
+
+    buildFeatures {
+        buildConfig = true
     }
 
     compileOptions {
