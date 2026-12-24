@@ -12,14 +12,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 
 class App : Application() {
 
     companion object {
         const val CHANNEL_DOWNLOADS = "downloads"
         private const val PREFS = "mdown"
-        private const val KEY_ENGINE_UPDATED_AT = "engine_updated_at"
-        private const val ENGINE_UPDATE_INTERVAL_MS = 24L * 60L * 60L * 1000L
+        private const val KEY_ENGINE_MARKER = "engine_marker"
 
         @Volatile
         var ready: Boolean = false
@@ -49,6 +49,7 @@ class App : Application() {
     override fun onCreate() {
         super.onCreate()
         createChannel()
+        resetEngineIfUpgraded()
         scope.launch {
             try {
                 FFmpeg.getInstance().init(this@App)
@@ -58,23 +59,21 @@ class App : Application() {
                 initError = t.message ?: t.toString()
             }
             withContext(Dispatchers.Main) { flush() }
-            if (ready) updateEngineIfStale()
         }
     }
 
     /**
-     * yt-dlp ships inside the APK, but sites change. Refresh it in the background at most
-     * once a day so links keep working. Failures are ignored: the bundled copy still runs.
+     * yt-dlp and python ship inside the APK, matched to each other. When the app is updated,
+     * drop the unpacked engine so it is written again from the new APK: an engine left over from
+     * an older install (or one a previous update replaced) would not run.
      */
-    private fun updateEngineIfStale() {
+    private fun resetEngineIfUpgraded() {
         try {
             val prefs = getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            val last = prefs.getLong(KEY_ENGINE_UPDATED_AT, 0L)
-            if (System.currentTimeMillis() - last < ENGINE_UPDATE_INTERVAL_MS) return
-            try {
-                YoutubeDL.getInstance().updateYoutubeDL(this, YoutubeDL.UpdateChannel.STABLE)
-                prefs.edit().putLong(KEY_ENGINE_UPDATED_AT, System.currentTimeMillis()).apply()
-            } catch (ignored: Throwable) {
+            val marker = prefs.getString(KEY_ENGINE_MARKER, null)
+            if (marker != BuildConfig.VERSION_NAME) {
+                File(noBackupFilesDir, "youtubedl-android/yt-dlp").deleteRecursively()
+                prefs.edit().putString(KEY_ENGINE_MARKER, BuildConfig.VERSION_NAME).apply()
             }
         } catch (ignored: Throwable) {
         }

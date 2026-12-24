@@ -228,7 +228,12 @@ class MainActivity : AppCompatActivity() {
 
     private fun showError(t: Throwable) {
         lastError = (t.message ?: t.toString()).trim()
-        showStatus(getString(R.string.err_analyze))
+        val brief = lastError.orEmpty()
+            .lineSequence()
+            .map { it.trim() }
+            .lastOrNull { it.isNotEmpty() && !it.startsWith("ERROR:") }
+            ?: ""
+        showStatus(if (brief.isEmpty()) getString(R.string.err_analyze) else brief.take(200))
         toast(getString(R.string.err_analyze))
     }
 
@@ -314,11 +319,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun showMenu() {
         val menu = PopupMenu(this, moreButton)
-        menu.menu.add(0, 1, 0, getString(R.string.menu_update_engine))
-        menu.menu.add(0, 2, 1, getString(R.string.menu_engine_version))
+        menu.menu.add(0, 2, 0, getString(R.string.menu_engine_version))
         menu.setOnMenuItemClickListener { entry ->
             when (entry.itemId) {
-                1 -> updateEngine()
                 2 -> showEngineVersion()
             }
             true
