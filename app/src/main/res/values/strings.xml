@@ -1,12 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">MDOWN</string>
-    <string name="tagline">YouTube وTikTok وInstagram ومنصات أخرى — التنزيل يعتمد على إتاحة المحتوى</string>
-    <string name="tagline_short">تنزيل سريع • واجهة جديدة</string>
+    <string name="tagline">YouTube وTikTok وInstagram ومنصات أخرى — التنزيل يعتمد على إتاحة المحتوى بدون علامة مائية.</string>
+    <string name="tagline_short">بدون علامة مائية • سريع</string>
     <string name="platforms_summary">YouTube  ·  TikTok  ·  Instagram  ·  Facebook  ·  X  ·  والمزيد</string>
     <string name="hint_url">الصق لينك الفيديو هنا</string>
     <string name="btn_download">تنزيل</string>
     <string name="btn_whatsapp_status">حفظ حالات واتساب</string>
+    <string name="btn_choose_folder">اختار مجلد</string>
+    <string name="btn_paste">لصق</string>
+    <string name="state_processing_link">جاري معالجة الرابط…</string>
+    <string name="toast_success">تمت العملية بنجاح</string>
+    <string name="downloads_count">%1$d ملف</string>
+    <string name="downloads_count_zero">مفيش ملفات</string>
+    <string name="platform_youtube">YouTube</string>
+    <string name="platform_tiktok">TikTok</string>
+    <string name="platform_instagram">Instagram</string>
+    <string name="platform_facebook">Facebook</string>
+    <string name="platform_x">X</string>
     <string name="whatsapp_status_help">اختار مجلد .Statuses أو مجلد Media الذي يحتويه. الحالات التي شاهدتها فقط قد تكون متاحة حسب الجهاز وإصدار أندرويد.</string>
     <string name="whatsapp_status_copying">بنسخ حالات واتساب…</string>
     <string name="whatsapp_status_saved">تم حفظ %1$d ملف في Download/MDOWN</string>
@@ -17,8 +28,8 @@
     <string name="state_preparing">بجهّز التطبيق…</string>
     <string name="state_analyzing">بجيب بيانات الفيديو…</string>
     <string name="state_ready">جاهز</string>
-    <string name="opt_video">فيديو</string>
-    <string name="opt_audio">أغنية</string>
+    <string name="opt_video">فيديو بدون علامة (MP4)</string>
+    <string name="opt_audio">صوت / أغنية (MP3)</string>
     <string name="opt_size_unknown">الحجم مش معروف</string>
     <string name="err_url_empty">حط لينك الأول</string>
     <string name="err_analyze">مش قادر أقرا اللينك ده. اتأكد إنه صح وإنه من منصة مدعومة.</string>

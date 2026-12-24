@@ -55,6 +55,12 @@ class MainActivity : AppCompatActivity() {
     private lateinit var optionAudio: View
     private lateinit var downloadsContainer: LinearLayout
     private lateinit var downloadsEmpty: TextView
+    private lateinit var pasteButton: MaterialButton
+    private lateinit var downloadsCount: TextView
+    private lateinit var progressRow: View
+    private lateinit var progressLabel: TextView
+    private lateinit var progressPercent: TextView
+    private lateinit var progressBar: ProgressBar
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var current: MediaInfo? = null
@@ -64,6 +70,9 @@ class MainActivity : AppCompatActivity() {
     private var requiredUpdateVersion: String? = null
     private var updateDialog: AlertDialog? = null
     private var updatePostponed = false
+    private var analyzing = false
+    private var lastDoneId: String? = null
+    private var firstRender = true
     private val storeListener: () -> Unit = { runOnUiThread { renderDownloads() } }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -119,6 +128,30 @@ class MainActivity : AppCompatActivity() {
         optionAudio = findViewById(R.id.optionAudio)
         downloadsContainer = findViewById(R.id.downloadsContainer)
         downloadsEmpty = findViewById(R.id.downloadsEmpty)
+        pasteButton = findViewById(R.id.pasteButton)
+        downloadsCount = findViewById(R.id.downloadsCount)
+        progressRow = findViewById(R.id.progressRow)
+        progressLabel = findViewById(R.id.progressLabel)
+        progressPercent = findViewById(R.id.progressPercent)
+        progressBar = findViewById(R.id.progressBar)
+
+        pasteButton.setOnClickListener {
+            val clipboard = getSystemService(android.content.ClipboardManager::class.java)
+            val copied = clipboard?.primaryClip
+                ?.takeIf { it.itemCount > 0 }
+                ?.getItemAt(0)
+                ?.coerceToText(this)
+                ?.toString()
+                ?.trim()
+                .orEmpty()
+            if (copied.isEmpty()) {
+                toast(getString(R.string.err_url_empty))
+                return@setOnClickListener
+            }
+            val link = extractUrl(copied)
+            if (link.isNotEmpty()) urlInput.setText(link)
+            analyze(if (link.isNotEmpty()) link else copied)
+        }
 
         downloadButton.setOnClickListener {
             val url = urlInput.text?.toString()?.trim().orEmpty()
@@ -179,7 +212,11 @@ class MainActivity : AppCompatActivity() {
         analysisJob?.cancel()
         current = null
         optionsCard.visibility = View.GONE
+        analyzing = true
+        showBusy()
         if (!SupportedPlatforms.accepts(url)) {
+            analyzing = false
+            hideProgress()
             lastError = getString(R.string.err_unsupported_platform)
             showStatus(lastError.orEmpty())
             downloadButton.isEnabled = true
@@ -197,6 +234,8 @@ class MainActivity : AppCompatActivity() {
                 }
             }
             if (token != analysisToken || isFinishing || isDestroyed) return@launch
+            analyzing = false
+            renderDownloads()
             downloadButton.isEnabled = true
             outcome.onSuccess { showOptions(it) }
             outcome.onFailure { showError(it) }
@@ -415,6 +454,29 @@ class MainActivity : AppCompatActivity() {
         val items = DownloadStore.snapshot()
         downloadsContainer.removeAllViews()
         downloadsEmpty.visibility = if (items.isEmpty()) View.VISIBLE else View.GONE
+        downloadsCount.text = if (items.isEmpty()) {
+            getString(R.string.downloads_count_zero)
+        } else {
+            getString(R.string.downloads_count, items.size)
+        }
+        val active = items.firstOrNull {
+            it.status == DownloadStatus.QUEUED ||
+                it.status == DownloadStatus.DOWNLOADING ||
+                it.status == DownloadStatus.PROCESSING
+        }
+        if (active != null) {
+            showProgressFor(active)
+        } else if (!analyzing) {
+            hideProgress()
+        }
+        val finished = items.firstOrNull { it.status == DownloadStatus.DONE }
+        if (firstRender) {
+            lastDoneId = finished?.id
+            firstRender = false
+        } else if (finished != null && finished.id != lastDoneId) {
+            lastDoneId = finished.id
+            toast(getString(R.string.toast_success))
+        }
         items.forEach { item ->
             val row = layoutInflater.inflate(R.layout.item_download, downloadsContainer, false)
             val name = row.findViewById<TextView>(R.id.dlName)
@@ -464,6 +526,28 @@ class MainActivity : AppCompatActivity() {
             startService(intent)
         } catch (ignored: Throwable) {
         }
+    }
+
+    private fun showBusy() {
+        progressRow.visibility = View.VISIBLE
+        progressBar.visibility = View.VISIBLE
+        progressBar.isIndeterminate = true
+        progressLabel.text = getString(R.string.state_processing_link)
+        progressPercent.text = "…"
+    }
+
+    private fun showProgressFor(item: DownloadItem) {
+        progressRow.visibility = View.VISIBLE
+        progressBar.visibility = View.VISIBLE
+        progressBar.isIndeterminate = false
+        progressBar.progress = item.progress
+        progressLabel.text = describe(item)
+        progressPercent.text = item.progress.toString() + "%"
+    }
+
+    private fun hideProgress() {
+        progressRow.visibility = View.GONE
+        progressBar.visibility = View.GONE
     }
 
     private fun showStatus(text: String) {

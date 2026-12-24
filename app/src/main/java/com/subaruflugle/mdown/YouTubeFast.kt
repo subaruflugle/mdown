@@ -132,7 +132,8 @@ object YouTubeFast {
                     YtDlp.AUDIO,
                     label,
                     if (abr > 0) "$ext · $abr kbps" else ext,
-                    sizeOf(stream),
+                    // The row produces an MP3, so show the size of the MP3 that will be written.
+                    if (info.duration > 0) info.duration.toLong() * 24_000L else sizeOf(stream),
                     stream.itag.toString()
                 )
             )

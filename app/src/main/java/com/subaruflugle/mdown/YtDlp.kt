@@ -178,7 +178,9 @@ object YtDlp {
                     AUDIO,
                     label,
                     if (abr > 0) "$ext · $abr kbps" else ext,
-                    sizeOf(format, duration),
+                    // The row produces an MP3, so its size is the MP3 that will be written,
+                    // not the size of the stream it is converted from.
+                    estimatedMp3Bytes(duration).takeIf { it > 0 } ?: sizeOf(format, duration),
                     format.optString("format_id")
                 )
             )
@@ -210,6 +212,13 @@ object YtDlp {
         ffmpegLocation?.let { request.addOption("--ffmpeg-location", it) }
         request.addOption("-o", java.io.File(outputDir, "%(title).90s.%(ext)s").absolutePath)
         request.addOption("-f", pick.formatSelector)
+        if (pick.kind == AUDIO) {
+            // The song row is an MP3: yt-dlp takes the link's own audio and converts it with the
+            // ffmpeg shipped in the app.
+            request.addOption("-x")
+            request.addOption("--audio-format", "mp3")
+            request.addOption("--audio-quality", "0")
+        }
 
         val merging = pick.formatSelector.contains("+")
         if (pick.kind == VIDEO) {
@@ -236,7 +245,7 @@ object YtDlp {
                     phase = (phase + 1).coerceAtMost(phases)
                     lastReported = -1
                 }
-                if (line.contains("[Merger]")) {
+                if (line.contains("[Merger]") || line.contains("[ExtractAudio]")) {
                     onProgress(99, DownloadStatus.PROCESSING, doneBytes, totalBytes)
                     return@execute
                 }
@@ -280,6 +289,10 @@ object YtDlp {
         return currentFiles.maxByOrNull { it.length() }
             ?: throw IllegalStateException("Downloaded file not found")
     }
+
+    /** 192 kbps: what the MP3 for a link of this length will weigh, near enough for the row. */
+    private fun estimatedMp3Bytes(durationSec: Int): Long =
+        if (durationSec > 0) durationSec.toLong() * 24_000L else 0L
 
     private fun bytes(value: String, unit: String): Long? {
         val number = value.toDoubleOrNull() ?: return null

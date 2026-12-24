@@ -37,6 +37,23 @@ work="$(mktemp -d)"
 cd "$work"
 curl -fsSL "https://ffmpeg.org/releases/ffmpeg-$version.tar.xz" -o ffmpeg.tar.xz
 tar xf ffmpeg.tar.xz
+
+# libmp3lame, so the song row can produce a real MP3 instead of an m4a file.
+lame_version=3.100
+curl -fsSL "https://downloads.sourceforge.net/project/lame/lame/$lame_version/lame-$lame_version.tar.gz" \
+  -o lame.tar.gz
+tar xf lame.tar.gz
+(
+  cd "lame-$lame_version"
+  ./configure --host="$triple" --prefix="$work/lame" \
+    CC="$toolchain/bin/${triple}${api}-clang" \
+    AR="$toolchain/bin/llvm-ar" RANLIB="$toolchain/bin/llvm-ranlib" \
+    CFLAGS="-O2 -fPIC" LDFLAGS="-pie" \
+    --disable-shared --enable-static --disable-frontend
+  make -j"$(nproc)"
+  make install
+)
+
 cd "ffmpeg-$version"
 
 ./configure \
@@ -47,7 +64,10 @@ cd "ffmpeg-$version"
   --cxx="$toolchain/bin/${triple}${api}-clang++" \
   --ar="$toolchain/bin/llvm-ar" --ranlib="$toolchain/bin/llvm-ranlib" \
   --nm="$toolchain/bin/llvm-nm" --strip="$toolchain/bin/llvm-strip" \
-  --extra-cflags=-fPIE --extra-ldflags=-pie \
+  --extra-cflags="-fPIE -I$work/lame/include" \
+  --extra-ldflags="-pie -L$work/lame/lib" \
+  --enable-libmp3lame --enable-encoder=libmp3lame \
+  --enable-decoder=aac,aac_latm,mp3,opus,vorbis,flac,alac \
   --enable-static --disable-shared --disable-doc --disable-debug \
   --disable-autodetect --disable-network --disable-everything \
   --enable-ffmpeg --enable-ffprobe \
