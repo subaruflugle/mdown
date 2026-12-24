@@ -57,10 +57,8 @@ object YtDlp {
 
         for (i in 0 until formats.length()) {
             val format = formats.optJSONObject(i) ?: continue
-            val vcodec = format.optString("vcodec", "none")
-            val acodec = format.optString("acodec", "none")
-            val hasVideo = vcodec.isNotEmpty() && vcodec != "none"
-            val hasAudio = acodec.isNotEmpty() && acodec != "none"
+            val hasVideo = codecPresent(format.optString("vcodec", "none"))
+            val hasAudio = codecPresent(format.optString("acodec", "none"))
             when {
                 hasVideo && !hasAudio -> if (betterVideo(format, bestVideoOnly)) bestVideoOnly = format
                 hasAudio && !hasVideo -> if (betterAudio(format, bestAudioOnly)) bestAudioOnly = format
@@ -159,6 +157,11 @@ object YtDlp {
             YoutubeDL.getInstance().destroyProcessById(processId)
         } catch (ignored: Throwable) {
         }
+    }
+
+    private fun codecPresent(value: String?): Boolean {
+        val codec = value?.trim().orEmpty()
+        return codec.isNotEmpty() && codec != "none" && codec != "null"
     }
 
     private fun extractJson(raw: String): String {
