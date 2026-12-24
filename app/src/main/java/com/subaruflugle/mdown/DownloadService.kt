@@ -135,6 +135,29 @@ class DownloadService : Service() {
         }
         showProgress(DownloadStore.get(item.id) ?: item)
 
+        // yt-dlp does not print a usable percentage for every site: a TikTok link can come down
+        // as one stream with no total and no "[download] 12.3%" line at all. The bytes the file
+        // grows by are always true, so they drive the notification when the output says nothing.
+        val baseline = snapshotSizes(tmp)
+        val ticker = scope.launch {
+            while (isActive) {
+                delay(700)
+                val done = withContext(Dispatchers.IO) { growthSince(baseline, tmp) }
+                if (done <= 0) continue
+                val expected = item.pick.sizeBytes
+                val percent = if (expected > 0) {
+                    ((done * 100) / expected).toInt().coerceIn(0, 99)
+                } else {
+                    0
+                }
+                progressDetail[item.id] = describeBytes(done, expected)
+                if (percent > 0) {
+                    DownloadStore.updateProgress(item.id, percent, DownloadStatus.DOWNLOADING)
+                }
+                DownloadStore.get(item.id)?.let { showProgress(it) }
+            }
+        }
+
         try {
             App.ensureEngineInitialized(this@DownloadService)
             var waited = 0
@@ -179,7 +202,21 @@ class DownloadService : Service() {
             }
             showFailed(item)
             if (tmp != direct) tmp.deleteRecursively()
+        } finally {
+            ticker.cancel()
         }
+    }
+
+    private fun snapshotSizes(dir: File): Map<String, Long> =
+        dir.listFiles().orEmpty().associate { it.absolutePath to it.length() }
+
+    private fun growthSince(baseline: Map<String, Long>, dir: File): Long {
+        var total = 0L
+        dir.listFiles().orEmpty().forEach { file ->
+            val before = baseline[file.absolutePath] ?: 0L
+            total += (file.length() - before).coerceAtLeast(0L)
+        }
+        return total
     }
 
     private fun directDownloadsDir(): File? {
@@ -263,11 +300,13 @@ class DownloadService : Service() {
         }
         val detail = progressDetail[item.id]
         val text = if (detail.isNullOrBlank()) "$label ${item.progress}%" else "$label ${item.progress}% · $detail"
+        // Without a percentage to show, a bar sitting at zero is a lie; make it indeterminate.
+        val indeterminate = item.progress <= 0 && !detail.isNullOrBlank()
         val builder = NotificationCompat.Builder(this, App.CHANNEL_DOWNLOADS)
             .setSmallIcon(R.drawable.ic_stat_download)
             .setContentTitle(item.title)
             .setContentText(text)
-            .setProgress(100, item.progress, false)
+            .setProgress(100, item.progress, indeterminate)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
