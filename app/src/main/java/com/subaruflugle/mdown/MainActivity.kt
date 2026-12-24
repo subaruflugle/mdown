@@ -16,7 +16,9 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
+import androidx.documentfile.provider.DocumentFile
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
 import com.google.android.material.textfield.TextInputEditText
@@ -31,6 +33,10 @@ import java.net.URL
 import java.util.UUID
 
 class MainActivity : AppCompatActivity() {
+
+    private val selectWhatsappStatuses = registerForActivityResult(
+        ActivityResultContracts.OpenDocumentTree()
+    ) { uri -> uri?.let(::copyWhatsappStatuses) }
 
     private lateinit var urlInput: TextInputEditText
     private lateinit var downloadButton: MaterialButton
@@ -100,6 +106,9 @@ class MainActivity : AppCompatActivity() {
             }
             analyze(url)
         }
+        findViewById<MaterialButton>(R.id.whatsappStatusButton).setOnClickListener {
+            selectWhatsappStatuses.launch(null)
+        }
 
         optionVideo.setOnClickListener {
             current?.let { info -> choose(info.videoOptions, getString(R.string.choose_quality), info) }
@@ -146,6 +155,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun analyze(url: String) {
+        if (!SupportedPlatforms.accepts(url)) {
+            lastError = getString(R.string.err_unsupported_platform)
+            showStatus(lastError.orEmpty())
+            return
+        }
         current = null
         optionsCard.visibility = View.GONE
         showStatus(getString(R.string.state_analyzing))
@@ -163,6 +177,70 @@ class MainActivity : AppCompatActivity() {
             outcome.onSuccess { showOptions(it) }
             outcome.onFailure { showError(it) }
         }
+    }
+
+    private fun copyWhatsappStatuses(treeUri: Uri) {
+        try {
+            contentResolver.takePersistableUriPermission(
+                treeUri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION
+            )
+        } catch (ignored: SecurityException) {
+        }
+        val selected = DocumentFile.fromTreeUri(this, treeUri)
+        val folder = selected?.let { chosen ->
+            if (chosen.name.orEmpty().endsWith(".Statuses", ignoreCase = true)) chosen
+            else chosen.listFiles().firstOrNull {
+                it.isDirectory && it.name.orEmpty().endsWith(".Statuses", ignoreCase = true)
+            }
+        }
+        if (folder == null) {
+            toast(getString(R.string.whatsapp_status_wrong_folder))
+            return
+        }
+
+        showStatus(getString(R.string.whatsapp_status_copying))
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                try {
+                    val files = folder.listFiles().filter { doc ->
+                        doc.isFile && isWhatsappStatusMedia(doc.name.orEmpty())
+                    }
+                    var saved = 0
+                    files.forEach { doc ->
+                        try {
+                            Storage.saveUriToDownloads(
+                                this@MainActivity,
+                                doc.uri,
+                                doc.name ?: "whatsapp-status",
+                                doc.type
+                            )
+                            saved++
+                        } catch (ignored: Exception) {
+                        }
+                    }
+                    Result.success(saved)
+                } catch (t: Throwable) {
+                    Result.failure<Int>(t)
+                }
+            }
+            result.onSuccess { count ->
+                if (count == 0) {
+                    showStatus(getString(R.string.whatsapp_status_none))
+                } else {
+                    showStatus(getString(R.string.whatsapp_status_saved, count))
+                }
+            }.onFailure {
+                showStatus(getString(R.string.whatsapp_status_error))
+            }
+        }
+    }
+
+    private fun isWhatsappStatusMedia(name: String): Boolean {
+        return name.substringAfterLast('.', "").lowercase() in setOf(
+            "mp4", "mkv", "webm", "mov", "3gp", "jpg", "jpeg", "png", "webp", "gif",
+            "m4a", "mp3", "opus", "ogg", "wav", "flac"
+        )
     }
 
     private suspend fun waitAndAnalyze(url: String): MediaInfo {

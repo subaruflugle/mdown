@@ -86,6 +86,11 @@ class ShareActivity : AppCompatActivity() {
     }
 
     private fun analyze(url: String) {
+        if (!SupportedPlatforms.accepts(url)) {
+            statusView.text = getString(R.string.err_unsupported_platform)
+            progressView.visibility = View.GONE
+            return
+        }
         statusView.text = getString(R.string.share_waiting)
         scope.launch {
             val outcome = withContext(Dispatchers.IO) {
