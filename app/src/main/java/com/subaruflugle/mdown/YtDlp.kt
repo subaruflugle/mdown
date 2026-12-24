@@ -56,6 +56,7 @@ object YtDlp {
     private val percentPattern = Regex("""\[download]\s+(\d+(?:\.\d+)?)%""")
     private val sizePattern = Regex("""\[download]\s+(\d+(?:\.\d+)?)\s*([KMGTP]?i?B)\s+at\s""")
     private val totalPattern = Regex("""\bof\s+~?\s*(\d+(?:\.\d+)?)\s*([KMGTP]?i?B)""")
+    private val fragPattern = Regex("""\(frag (\d+)/(\d+)\)""")
 
     fun analyze(url: String): MediaInfo {
         val cached = synchronized(recent) {
@@ -257,6 +258,15 @@ object YtDlp {
                 }
                 sizePattern.find(line)?.let { match ->
                     bytes(match.groupValues[1], match.groupValues[2])?.let { doneBytes = it }
+                }
+                // A fragmented stream reports the percentage of the fragment it is on, not of the
+                // whole file, and prints which fragment that is: that counter is the real progress.
+                fragPattern.find(line)?.let { match ->
+                    val index = match.groupValues[1].toIntOrNull() ?: 0
+                    val count = match.groupValues[2].toIntOrNull() ?: 0
+                    if (count > 0) {
+                        within = ((index + within / 100f) / count * 100f).coerceIn(0f, 100f)
+                    }
                 }
                 if (percentPattern.find(line) == null) {
                     // No percentage on this line: work it out from the bytes yt-dlp printed,
