@@ -66,8 +66,6 @@ cd "ffmpeg-$version"
   --nm="$toolchain/bin/llvm-nm" --strip="$toolchain/bin/llvm-strip" \
   --extra-cflags="-fPIE -I$work/lame/include" \
   --extra-ldflags="-pie -L$work/lame/lib" \
-  --enable-libmp3lame --enable-encoder=libmp3lame \
-  --enable-decoder=aac,aac_latm,mp3,opus,vorbis,flac,alac \
   --enable-static --disable-shared --disable-doc --disable-debug \
   --disable-autodetect --disable-network --disable-everything \
   --enable-ffmpeg --enable-ffprobe \
@@ -76,6 +74,8 @@ cd "ffmpeg-$version"
   --enable-muxer=mp4,mov,ipod,matroska,webm,mp3,ogg,adts,wav,image2 \
   --enable-parser=h264,hevc,av1,vp9,aac,opus,vorbis,mpegaudio,flac \
   --enable-bsf=aac_adtstoasc,h264_mp4toannexb,hevc_mp4toannexb,vp9_superframe,extract_extradata \
+  --enable-libmp3lame --enable-encoder=libmp3lame \
+  --enable-decoder=aac,aac_latm,mp3,opus,vorbis,flac,alac \
   "${extra[@]}"
 
 make -j"$(nproc)" ffmpeg ffprobe
