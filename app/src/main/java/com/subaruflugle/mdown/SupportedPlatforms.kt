@@ -41,6 +41,8 @@ object SupportedPlatforms {
         } catch (_: Exception) {
             return false
         }
+        val scheme = uri.scheme?.lowercase(Locale.ROOT) ?: return false
+        if (scheme != "http" && scheme != "https") return false
         val originalHost = uri.host?.lowercase(Locale.ROOT) ?: return false
         val host = originalHost.removePrefix("www.")
         if (host == "snapchat.com") {

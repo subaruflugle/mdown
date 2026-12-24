@@ -167,6 +167,9 @@ object YtDlp {
         processId: String,
         onProgress: (percent: Int, status: DownloadStatus) -> Unit
     ): java.io.File {
+        val filesBefore = outputDir.listFiles().orEmpty().associate {
+            it.absolutePath to (it.length() to it.lastModified())
+        }
         val request = YoutubeDLRequest(url)
         request.addOption("--no-playlist")
         request.addOption("--playlist-items", "1")
@@ -220,7 +223,10 @@ object YtDlp {
         val files = outputDir.listFiles()
             ?.filter { it.isFile && !it.name.endsWith(".part") && !it.name.endsWith(".ytdl") }
             ?: emptyList()
-        return files.maxByOrNull { it.length() }
+        val currentFiles = files.filter { file ->
+            filesBefore[file.absolutePath] != (file.length() to file.lastModified())
+        }
+        return currentFiles.maxByOrNull { it.length() }
             ?: throw IllegalStateException("Downloaded file not found")
     }
 

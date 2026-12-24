@@ -27,13 +27,18 @@ object Storage {
             val collection = MediaStore.Downloads.EXTERNAL_CONTENT_URI
             val uri = resolver.insert(collection, values)
                 ?: throw IllegalStateException("Could not create the file in Downloads")
-            resolver.openOutputStream(uri)?.use { output ->
-                source.inputStream().use { input -> input.copyTo(output) }
-            } ?: throw IllegalStateException("Could not write to Downloads")
-            values.clear()
-            values.put(MediaStore.MediaColumns.IS_PENDING, 0)
-            resolver.update(uri, values, null, null)
-            return SavedFile(displayName, uri)
+            try {
+                resolver.openOutputStream(uri)?.use { output ->
+                    source.inputStream().use { input -> input.copyTo(output) }
+                } ?: throw IllegalStateException("Could not write to Downloads")
+                values.clear()
+                values.put(MediaStore.MediaColumns.IS_PENDING, 0)
+                resolver.update(uri, values, null, null)
+                return SavedFile(displayName, uri)
+            } catch (t: Throwable) {
+                runCatching { resolver.delete(uri, null, null) }
+                throw t
+            }
         }
 
         val dir = File(
@@ -47,7 +52,12 @@ object Storage {
             target = File(dir, indexed(displayName, index))
             index++
         }
-        source.copyTo(target, overwrite = false)
+        try {
+            source.copyTo(target, overwrite = false)
+        } catch (t: Throwable) {
+            target.delete()
+            throw t
+        }
         MediaScannerConnection.scanFile(context, arrayOf(target.absolutePath), arrayOf(mime), null)
         return SavedFile(target.name, Uri.fromFile(target))
     }
@@ -81,7 +91,7 @@ object Storage {
                 values.put(MediaStore.MediaColumns.IS_PENDING, 0)
                 resolver.update(target, values, null, null)
             } catch (t: Throwable) {
-                resolver.delete(target, null, null)
+                runCatching { resolver.delete(target, null, null) }
                 throw t
             }
             return SavedFile(uniqueName, target)
@@ -93,10 +103,14 @@ object Storage {
         )
         if (!dir.exists()) dir.mkdirs()
         val target = File(dir, uniqueName)
-        resolver.openInputStream(source)?.use { input ->
-            target.outputStream().use { output -> input.copyTo(output) }
+        try {
+            resolver.openInputStream(source)?.use { input ->
+                target.outputStream().use { output -> input.copyTo(output) }
+            } ?: throw IllegalStateException("Could not read the selected file")
+        } catch (t: Throwable) {
+            target.delete()
+            throw t
         }
-            ?: throw IllegalStateException("Could not read the selected file")
         MediaScannerConnection.scanFile(context, arrayOf(target.absolutePath), arrayOf(mime), null)
         return SavedFile(target.name, Uri.fromFile(target))
     }
