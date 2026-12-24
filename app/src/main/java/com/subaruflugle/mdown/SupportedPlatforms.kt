@@ -50,4 +50,14 @@ object SupportedPlatforms {
         return domains.any { host == it || host.endsWith(".$it") }
     }
 
+    fun autoSelectBestQuality(url: String): Boolean {
+        val host = try {
+            URI(url).host?.lowercase(Locale.ROOT)?.removePrefix("www.")
+        } catch (_: Exception) {
+            null
+        } ?: return false
+        return listOf("tiktok.com", "instagram.com", "instagr.am").any {
+            host == it || host.endsWith(".$it")
+        }
+    }
 }

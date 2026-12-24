@@ -297,6 +297,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun choose(options: List<Pick>, title: String, info: MediaInfo) {
+        if (SupportedPlatforms.autoSelectBestQuality(info.url)) {
+            options.firstOrNull()?.let { startDownload(info, it) }
+            return
+        }
         Choosers.show(this, title, options) { picked -> startDownload(info, picked) }
     }
 

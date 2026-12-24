@@ -64,12 +64,12 @@ class ShareActivity : AppCompatActivity() {
         cancelButton.setOnClickListener { dialog.dismiss() }
         videoOption.setOnClickListener {
             info?.let { result ->
-                Choosers.show(this, getString(R.string.choose_quality), result.videoOptions) { start(result, it) }
+                choose(result, result.videoOptions, getString(R.string.choose_quality))
             }
         }
         audioOption.setOnClickListener {
             info?.let { result ->
-                Choosers.show(this, getString(R.string.choose_format), result.audioOptions) { start(result, it) }
+                choose(result, result.audioOptions, getString(R.string.choose_format))
             }
         }
 
@@ -144,6 +144,14 @@ class ShareActivity : AppCompatActivity() {
         toast(getString(R.string.status_queued))
         sheet?.dismiss()
         finish()
+    }
+
+    private fun choose(result: MediaInfo, options: List<Pick>, title: String) {
+        if (SupportedPlatforms.autoSelectBestQuality(result.url)) {
+            options.firstOrNull()?.let { start(result, it) }
+            return
+        }
+        Choosers.show(this, title, options) { start(result, it) }
     }
 
     private fun toast(text: String) {

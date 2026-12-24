@@ -173,6 +173,8 @@ object YtDlp {
         request.addOption("--no-warnings")
         request.addOption("--no-mtime")
         request.addOption("--concurrent-fragments", "4")
+        request.addOption("--progress")
+        request.addOption("--newline")
         request.addOption("-o", java.io.File(outputDir, "%(title).90s.%(ext)s").absolutePath)
         request.addOption("-f", pick.formatSelector)
 
@@ -185,23 +187,34 @@ object YtDlp {
         var phase = 0
         val phases = if (merging) 2 else 1
         var lastReported = -1
+        var lastErrorLine: String? = null
 
-        YoutubeDL.getInstance().execute(request, processId) { progress, _, line ->
-            if (line.contains("Destination:")) {
-                phase = (phase + 1).coerceAtMost(phases)
-                lastReported = -1
+        try {
+            // yt-dlp writes progress to stderr by default. The Android wrapper only sends stdout
+            // to its progress callback unless error output is explicitly merged into stdout.
+            YoutubeDL.getInstance().execute(request, processId, true) { progress, _, line ->
+                if (line.contains("ERROR:")) lastErrorLine = line.trim()
+                if (line.contains("Destination:")) {
+                    phase = (phase + 1).coerceAtMost(phases)
+                    lastReported = -1
+                }
+                if (line.contains("[Merger]")) {
+                    onProgress(99, DownloadStatus.PROCESSING)
+                    return@execute
+                }
+                val within = progress.coerceIn(0f, 100f)
+                val overall = (((phase.coerceAtLeast(1) - 1) * 100f) + within) / phases
+                val percent = overall.toInt().coerceIn(0, 99)
+                if (percent != lastReported) {
+                    lastReported = percent
+                    onProgress(percent, DownloadStatus.DOWNLOADING)
+                }
             }
-            if (line.contains("[Merger]")) {
-                onProgress(99, DownloadStatus.PROCESSING)
-                return@execute
-            }
-            val within = progress.coerceIn(0f, 100f)
-            val overall = (((phase.coerceAtLeast(1) - 1) * 100f) + within) / phases
-            val percent = overall.toInt().coerceIn(0, 99)
-            if (percent != lastReported) {
-                lastReported = percent
-                onProgress(percent, DownloadStatus.DOWNLOADING)
-            }
+        } catch (t: Throwable) {
+            if (t is YoutubeDL.CanceledException) throw t
+            val message = lastErrorLine
+            if (!message.isNullOrBlank()) throw IllegalStateException(message, t)
+            throw t
         }
 
         val files = outputDir.listFiles()
