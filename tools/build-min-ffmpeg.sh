@@ -29,6 +29,10 @@ case "$abi" in
   *) echo "unknown abi: $abi" >&2; exit 1 ;;
 esac
 
+# The build happens in a temporary directory, so the output has to be pinned down first.
+mkdir -p "$out"
+out="$(cd "$out" && pwd)"
+
 work="$(mktemp -d)"
 cd "$work"
 curl -fsSL "https://ffmpeg.org/releases/ffmpeg-$version.tar.xz" -o ffmpeg.tar.xz
