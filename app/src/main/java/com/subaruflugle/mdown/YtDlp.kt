@@ -172,6 +172,7 @@ object YtDlp {
         request.addOption("--playlist-items", "1")
         request.addOption("--no-warnings")
         request.addOption("--no-mtime")
+        request.addOption("--concurrent-fragments", "4")
         request.addOption("-o", java.io.File(outputDir, "%(title).90s.%(ext)s").absolutePath)
         request.addOption("-f", pick.formatSelector)
 

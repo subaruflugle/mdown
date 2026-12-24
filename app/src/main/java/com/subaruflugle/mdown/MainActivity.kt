@@ -11,7 +11,6 @@ import android.view.View
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.PopupMenu
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
@@ -21,7 +20,6 @@ import androidx.core.content.ContextCompat
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
 import com.google.android.material.textfield.TextInputEditText
-import com.yausername.youtubedl_android.YoutubeDL
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -47,7 +45,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var optionAudio: View
     private lateinit var downloadsContainer: LinearLayout
     private lateinit var downloadsEmpty: TextView
-    private lateinit var moreButton: ImageButton
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var current: MediaInfo? = null
@@ -94,7 +91,6 @@ class MainActivity : AppCompatActivity() {
         optionAudio = findViewById(R.id.optionAudio)
         downloadsContainer = findViewById(R.id.downloadsContainer)
         downloadsEmpty = findViewById(R.id.downloadsEmpty)
-        moreButton = findViewById(R.id.moreButton)
 
         downloadButton.setOnClickListener {
             val url = urlInput.text?.toString()?.trim().orEmpty()
@@ -112,7 +108,6 @@ class MainActivity : AppCompatActivity() {
             current?.let { info -> choose(info.audioOptions, getString(R.string.choose_format), info) }
         }
         statusText.setOnLongClickListener { showLastError(); true }
-        moreButton.setOnClickListener { showMenu() }
 
         if (App.initError == null && !App.ready) showStatus(getString(R.string.state_preparing))
     }
@@ -315,48 +310,6 @@ class MainActivity : AppCompatActivity() {
             startService(intent)
         } catch (ignored: Throwable) {
         }
-    }
-
-    private fun showMenu() {
-        val menu = PopupMenu(this, moreButton)
-        menu.menu.add(0, 2, 0, getString(R.string.menu_engine_version))
-        menu.setOnMenuItemClickListener { entry ->
-            when (entry.itemId) {
-                2 -> showEngineVersion()
-            }
-            true
-        }
-        menu.show()
-    }
-
-    private fun updateEngine() {
-        toast(getString(R.string.engine_updating))
-        scope.launch {
-            val result = withContext(Dispatchers.IO) {
-                try {
-                    YoutubeDL.getInstance().updateYoutubeDL(this@MainActivity, YoutubeDL.UpdateChannel.STABLE)
-                } catch (t: Throwable) {
-                    null
-                }
-            }
-            toast(
-                if (result == YoutubeDL.UpdateStatus.DONE) getString(R.string.engine_updated)
-                else getString(R.string.engine_up_to_date)
-            )
-        }
-    }
-
-    private fun showEngineVersion() {
-        val version = try {
-            YoutubeDL.version(this) ?: "-"
-        } catch (t: Throwable) {
-            "-"
-        }
-        AlertDialog.Builder(this)
-            .setTitle(R.string.menu_engine_version)
-            .setMessage(version)
-            .setPositiveButton(android.R.string.ok, null)
-            .show()
     }
 
     private fun showStatus(text: String) {
