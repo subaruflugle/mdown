@@ -8,13 +8,13 @@
     <string name="state_analyzing">بجيب بيانات الفيديو…</string>
     <string name="state_ready">اختار الصيغة</string>
     <string name="opt_video">فيديو</string>
-    <string name="opt_audio">صوت</string>
+    <string name="opt_audio">أغنية</string>
     <string name="opt_size_unknown">الحجم مش معروف</string>
     <string name="err_url_empty">حط لينك الأول</string>
     <string name="err_analyze">مش قادر أقرا اللينك ده. اتأكد إنه صح وإنه من منصة مدعومة.</string>
     <string name="err_generic">حصلت مشكلة</string>
     <string name="share_title">MDOWN</string>
-    <string name="share_question">تحب تنزّله فيديو ولا صوت؟</string>
+    <string name="share_question">تحب تنزّلها فيديو ولا أغنية؟</string>
     <string name="share_waiting">بجيب بيانات الفيديو…</string>
     <string name="btn_cancel">إلغاء</string>
     <string name="downloads_title">التنزيلات</string>
